@@ -1,0 +1,1133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>BinSight BS-100 — Mounting Options</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%230d9488'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --ink: #12303c;
+    --muted: #5b7280;
+    --brand: #0d9488;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    overflow: hidden;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    color: var(--ink);
+    background: radial-gradient(120% 90% at 50% 30%, #fbfdfd 0%, #eef3f3 45%, #d8e2e1 100%);
+  }
+  #scene { position: fixed; inset: 0; touch-action: none; }
+  canvas { display: block; }
+
+  .header {
+    position: fixed;
+    top: 24px;
+    left: 28px;
+    z-index: 10;
+    pointer-events: none;
+    line-height: 1.35;
+    max-width: 330px;
+  }
+  .header .eyebrow {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--brand);
+  }
+  .header .eyebrow::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); }
+  .header h1 { margin: 6px 0 2px; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+  .header p { margin: 0; font-size: 13px; color: var(--muted); }
+
+  .mode-switch {
+    position: fixed;
+    top: 24px;
+    right: 28px;
+    z-index: 10;
+    display: flex;
+    gap: 3px;
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(18, 48, 60, 0.09);
+    border-radius: 13px;
+    padding: 4px;
+    box-shadow: 0 4px 18px rgba(18, 48, 60, 0.1);
+  }
+  .mode-btn {
+    border: none; cursor: pointer; background: none;
+    font: 600 13px 'Inter', sans-serif; color: var(--muted);
+    padding: 9px 15px; border-radius: 9px;
+    transition: background 0.15s, color 0.15s;
+    white-space: nowrap;
+  }
+  .mode-btn:hover { color: var(--ink); }
+  .mode-btn.active { background: var(--brand); color: #fff; }
+
+  .mode-caption {
+    position: fixed;
+    top: 82px;
+    right: 28px;
+    z-index: 10;
+    width: min(330px, calc(100vw - 56px));
+    text-align: right;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  @media (max-width: 720px) {
+    .header { max-width: 220px; }
+    .header h1 { font-size: 19px; }
+    .mode-switch { top: auto; bottom: 70px; right: 50%; transform: translateX(50%); }
+    .mode-caption {
+      top: auto; bottom: 128px; right: 50%; transform: translateX(50%); text-align: center;
+      background: rgba(255, 255, 255, 0.82); backdrop-filter: blur(6px);
+      padding: 8px 14px; border-radius: 12px;
+    }
+  }
+
+  .hint {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    background: rgba(255, 255, 255, 0.82);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(18, 48, 60, 0.08);
+    border-radius: 99px;
+    padding: 9px 18px;
+    font-size: 12.5px;
+    color: var(--muted);
+    pointer-events: none;
+    transition: opacity 0.6s;
+    white-space: nowrap;
+  }
+  .hint.hidden { opacity: 0; }
+  .hint b { color: var(--ink); font-weight: 600; }
+
+  .hotspot {
+    position: fixed; z-index: 9;
+    width: 26px; height: 26px; margin: -13px 0 0 -13px;
+    border-radius: 50%; border: none; padding: 0; cursor: pointer;
+    background: transparent; transition: opacity 0.25s;
+  }
+  .hotspot::before {
+    content: ''; position: absolute; inset: 6px; border-radius: 50%;
+    background: #fff; border: 2.5px solid var(--brand);
+    box-shadow: 0 2px 8px rgba(18, 48, 60, 0.3);
+    transition: transform 0.18s, background 0.18s;
+  }
+  .hotspot::after {
+    content: ''; position: absolute; inset: 0; border-radius: 50%;
+    border: 2px solid rgba(13, 148, 136, 0.45);
+    animation: ring 2.4s ease-out infinite;
+  }
+  @keyframes ring {
+    0% { transform: scale(0.55); opacity: 1; }
+    70%, 100% { transform: scale(1.15); opacity: 0; }
+  }
+  .hotspot:hover::before { transform: scale(1.25); }
+  .hotspot.active::before { background: var(--brand); }
+  .hotspot.occluded { opacity: 0.12; pointer-events: none; }
+  .hotspot.occluded::after { animation: none; opacity: 0; }
+
+  .callout {
+    position: fixed; z-index: 11; width: 235px;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(18, 48, 60, 0.1);
+    border-radius: 14px; padding: 13px 15px 12px;
+    box-shadow: 0 10px 34px rgba(18, 48, 60, 0.18);
+    opacity: 0; transform: translateY(6px);
+    pointer-events: none; transition: opacity 0.2s, transform 0.2s;
+  }
+  .callout.open { opacity: 1; transform: translateY(0); }
+  .callout h3 { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--brand); }
+  .callout p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink); }
+
+  .fallback { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 40px; color: var(--muted); }
+</style>
+</head>
+<body>
+  <div id="scene"></div>
+
+  <div class="header">
+    <span class="eyebrow">BinSight hardware</span>
+    <h1>BS-100, installed</h1>
+    <p>On common commercial bins. Three retrofits: hinged lid, open rim, and the outdoor park can.</p>
+  </div>
+
+  <div class="mode-switch" id="modeSwitch"></div>
+  <div class="mode-caption" id="modeCaption"></div>
+
+  <div class="hint" id="hint"><b>Drag</b> to rotate &nbsp;·&nbsp; <b>Scroll / pinch</b> to zoom &nbsp;·&nbsp; <b>Tap a dot</b> for details</div>
+  <div class="callout" id="callout"><h3 id="callout-title"></h3><p id="callout-body"></p></div>
+  <div class="fallback" id="fallback"><p>This page needs WebGL to show the 3D model.<br/>Please try a modern browser.</p></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+
+/* ---------------------------------------------------------------
+ * BS-100 mounted on a commercial trash bin. The device build is a
+ * verbatim copy of sensor-3d/index.html (kept identical on purpose);
+ * this page adds the bin, a hinged lid, and a rim-clip bracket, with
+ * three switchable views: lid closed / lid open / rim clip.
+ * Units ≈ centimetres. Bin: ~57 cm across, ~70 cm tall (≈35 gal).
+ * --------------------------------------------------------------- */
+
+let renderer
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
+} catch (e) {
+  document.getElementById('fallback').style.display = 'grid'
+  throw e
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+renderer.setSize(window.innerWidth, window.innerHeight)
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.05
+renderer.outputColorSpace = THREE.SRGBColorSpace
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.PCFSoftShadowMap
+document.getElementById('scene').appendChild(renderer.domElement)
+
+const scene = new THREE.Scene()
+const pmrem = new THREE.PMREMGenerator(renderer)
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+
+const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.5, 900)
+
+const controls = new OrbitControls(camera, renderer.domElement)
+controls.enableDamping = true
+controls.dampingFactor = 0.06
+controls.enablePan = false
+controls.minDistance = 30
+controls.maxDistance = 280
+controls.maxPolarAngle = Math.PI * 0.62
+controls.autoRotate = true
+controls.autoRotateSpeed = 0.9
+
+let resumeTimer = null
+controls.addEventListener('start', () => {
+  controls.autoRotate = false
+  clearTimeout(resumeTimer)
+  document.getElementById('hint').classList.add('hidden')
+})
+controls.addEventListener('end', () => {
+  clearTimeout(resumeTimer)
+  resumeTimer = setTimeout(() => { controls.autoRotate = true }, 3500)
+})
+
+/* ------------------------------ lights ------------------------------ */
+scene.add(new THREE.HemisphereLight(0xf2f7f7, 0xb9c4c2, 0.32))
+
+const key = new THREE.DirectionalLight(0xfff4e8, 2.3)
+key.position.set(60, 110, 55)
+key.castShadow = true
+key.shadow.mapSize.set(2048, 2048)
+key.shadow.camera.left = -55
+key.shadow.camera.right = 55
+key.shadow.camera.top = 100
+key.shadow.camera.bottom = -55
+key.shadow.camera.near = 20
+key.shadow.camera.far = 300
+key.shadow.bias = -0.0004
+key.shadow.normalBias = 0.12
+scene.add(key)
+
+const rim = new THREE.DirectionalLight(0xcfeaff, 1.15)
+rim.position.set(-70, 55, -60)
+scene.add(rim)
+
+const fill = new THREE.DirectionalLight(0xffffff, 0.5)
+fill.position.set(-40, 30, 80)
+scene.add(fill)
+
+/* --------------------------- ground shadow --------------------------- */
+function makeShadowTexture() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const ctx = c.getContext('2d')
+  const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 124)
+  g.addColorStop(0, 'rgba(18,48,60,0.4)')
+  g.addColorStop(0.55, 'rgba(18,48,60,0.15)')
+  g.addColorStop(1, 'rgba(18,48,60,0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, 256, 256)
+  return new THREE.CanvasTexture(c)
+}
+const groundShadow = new THREE.Mesh(
+  new THREE.PlaneGeometry(150, 120),
+  new THREE.MeshBasicMaterial({ map: makeShadowTexture(), transparent: true, depthWrite: false }),
+)
+groundShadow.rotation.x = -Math.PI / 2
+groundShadow.position.y = 0.05
+scene.add(groundShadow)
+
+/* ---------------- shared textures + materials (device) ---------------- */
+function makeMoldTexture() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const ctx = c.getContext('2d')
+  const img = ctx.createImageData(256, 256)
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = 120 + Math.random() * 16
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v
+    img.data[i + 3] = 255
+  }
+  ctx.putImageData(img, 0, 0)
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.repeat.set(3, 3)
+  return t
+}
+const moldTex = makeMoldTexture()
+
+function makeBrushTexture() {
+  const c = document.createElement('canvas')
+  c.width = 128
+  c.height = 128
+  const ctx = c.getContext('2d')
+  ctx.fillStyle = '#7f7f7f'
+  ctx.fillRect(0, 0, 128, 128)
+  for (let i = 0; i < 500; i++) {
+    const y = Math.random() * 128
+    const shade = 90 + Math.floor(Math.random() * 100)
+    ctx.strokeStyle = `rgba(${shade},${shade},${shade},0.35)`
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(128, y + (Math.random() - 0.5) * 2)
+    ctx.stroke()
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  return t
+}
+const brushTex = makeBrushTexture()
+
+const matTop = new THREE.MeshPhysicalMaterial({ color: 0xf2f3f2, roughness: 0.62, metalness: 0.02, bumpMap: moldTex, bumpScale: 0.02, envMapIntensity: 0.55, clearcoat: 0.12, clearcoatRoughness: 0.55 })
+const matBottom = new THREE.MeshPhysicalMaterial({ color: 0x394047, roughness: 0.72, metalness: 0.03, bumpMap: moldTex, bumpScale: 0.03, envMapIntensity: 0.45, clearcoat: 0.08, clearcoatRoughness: 0.6 })
+const matGasket = new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.85, metalness: 0.03, envMapIntensity: 0.35 })
+const matRubber = new THREE.MeshStandardMaterial({ color: 0x1b1e20, roughness: 0.95, metalness: 0.0, envMapIntensity: 0.3 })
+const matAlu = new THREE.MeshStandardMaterial({ color: 0xb9bec1, roughness: 0.8, metalness: 1.0, roughnessMap: brushTex, envMapIntensity: 0.9 })
+const matLens = new THREE.MeshStandardMaterial({ color: 0x0e1113, roughness: 0.3, metalness: 0.25 })
+const matSeam = new THREE.MeshStandardMaterial({ color: 0x20262b, roughness: 0.9, metalness: 0.02 })
+const matGroove = new THREE.MeshStandardMaterial({ color: 0x3d444b, roughness: 0.4, metalness: 0.3 })
+const matJoint = new THREE.MeshStandardMaterial({ color: 0x2e343a, roughness: 0.55, metalness: 0.45, envMapIntensity: 0.6 })
+const matLed = new THREE.MeshStandardMaterial({ color: 0x8ef5c0, emissive: 0x22c55e, emissiveIntensity: 1.4, roughness: 0.25 })
+const matLedDome = new THREE.MeshPhysicalMaterial({ color: 0xeef8f3, roughness: 0.35, metalness: 0, transmission: 0.7, thickness: 0.25, transparent: true })
+const matBumper = new THREE.MeshStandardMaterial({ color: 0x272d31, roughness: 0.97, metalness: 0, envMapIntensity: 0.25, bumpMap: moldTex, bumpScale: 0.035 })
+const matHole = new THREE.MeshBasicMaterial({ color: 0x05070a })
+
+function makeAoTexture() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const ctx = c.getContext('2d')
+  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62)
+  g.addColorStop(0, 'rgba(10,16,20,0.5)')
+  g.addColorStop(0.6, 'rgba(10,16,20,0.2)')
+  g.addColorStop(1, 'rgba(10,16,20,0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, 128, 128)
+  return new THREE.CanvasTexture(c)
+}
+const aoTex = makeAoTexture()
+
+function makeLabelTexture() {
+  const c = document.createElement('canvas')
+  c.width = 560
+  c.height = 340
+  const ctx = c.getContext('2d')
+  ctx.clearRect(0, 0, c.width, c.height)
+  ctx.fillStyle = 'rgba(44,50,55,0.82)'
+  ctx.font = '700 64px Inter, system-ui, sans-serif'
+  ctx.fillText('BINSIGHT', 20, 88)
+  ctx.font = '500 40px Inter, system-ui, sans-serif'
+  ctx.fillStyle = 'rgba(44,50,55,0.6)'
+  ctx.fillText('BS-100', 20, 158)
+  ctx.font = '400 28px Inter, system-ui, sans-serif'
+  ctx.fillText('Ultrasonic fill-level sensor', 20, 216)
+  ctx.fillText('LoRaWAN · NB-IoT · IP67', 20, 260)
+  const t = new THREE.CanvasTexture(c)
+  t.anisotropy = 8
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+const labelTex = makeLabelTexture()
+
+function makeStickerTexture() {
+  const c = document.createElement('canvas')
+  c.width = 256
+  c.height = 160
+  const ctx = c.getContext('2d')
+  ctx.fillStyle = '#e6e9e8'
+  ctx.fillRect(0, 0, 256, 160)
+  ctx.strokeStyle = '#c2c9c7'
+  ctx.lineWidth = 4
+  ctx.strokeRect(2, 2, 252, 156)
+  ctx.fillStyle = '#454d52'
+  ctx.strokeStyle = '#454d52'
+  ctx.lineWidth = 5
+  ctx.strokeRect(14, 16, 92, 52)
+  ctx.font = '700 34px Inter, system-ui, sans-serif'
+  ctx.fillText('IP67', 26, 54)
+  ctx.font = '700 40px Inter, system-ui, sans-serif'
+  ctx.fillText('CE', 126, 58)
+  ctx.lineWidth = 6
+  ctx.strokeRect(196, 22, 34, 40)
+  ctx.beginPath()
+  ctx.moveTo(188, 14)
+  ctx.lineTo(238, 70)
+  ctx.stroke()
+  ctx.font = '400 22px monospace'
+  ctx.fillText('SN 26-1042-A7', 14, 102)
+  let bx = 14
+  while (bx < 240) {
+    const w = 2 + Math.random() * 5
+    if (Math.random() < 0.6) ctx.fillRect(bx, 118, w, 28)
+    bx += w + 2
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.anisotropy = 8
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+const stickerTex = makeStickerTexture()
+
+/* --------------------- the BS-100 (verbatim device) --------------------- */
+function buildDevice() {
+  const g = new THREE.Group()
+  const noShadow = []
+
+  const bottomShell = new THREE.Mesh(new RoundedBoxGeometry(11, 1.3, 8, 4, 0.3), matBottom)
+  bottomShell.position.y = -0.95
+  g.add(bottomShell)
+
+  const topShell = new THREE.Mesh(new RoundedBoxGeometry(11, 1.9, 8, 4, 0.38), matTop)
+  topShell.position.y = 0.65
+  g.add(topShell)
+
+  const gasket = new THREE.Mesh(new RoundedBoxGeometry(11.1, 0.18, 8.1, 3, 0.09), matGasket)
+  gasket.position.y = -0.3
+  g.add(gasket)
+
+  const seam = new THREE.Mesh(new RoundedBoxGeometry(11.04, 0.06, 8.04, 2, 0.03), matSeam)
+  seam.position.y = -0.175
+  g.add(seam)
+
+  for (const z of [2.4, 2.85, 3.3]) {
+    const rib = new THREE.Mesh(new RoundedBoxGeometry(6.5, 0.1, 0.24, 2, 0.04), matTop)
+    rib.position.set(0, 1.62, z)
+    g.add(rib)
+  }
+
+  // underside transducer behind molded guard ring
+  const boss = new THREE.Mesh(new THREE.CylinderGeometry(2.85, 2.5, 0.36, 56), matBottom)
+  boss.position.y = -1.7
+  g.add(boss)
+  const guardRing = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.13, 14, 64), matBottom)
+  guardRing.rotation.x = Math.PI / 2
+  guardRing.position.y = -1.9
+  g.add(guardRing)
+  const lens = new THREE.Mesh(new THREE.CylinderGeometry(1.72, 1.72, 0.1, 48), matLens)
+  lens.position.y = -1.86
+  g.add(lens)
+  for (const r of [0.6, 1.05, 1.45]) {
+    const groove = new THREE.Mesh(new THREE.TorusGeometry(r, 0.03, 10, 60), matGroove)
+    groove.rotation.x = Math.PI / 2
+    groove.position.y = -1.915
+    g.add(groove)
+  }
+
+  // duck antenna on swivel
+  const antenna = new THREE.Group()
+  const antStem = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.46, 0.34, 24), matJoint)
+  antStem.position.y = 0.17
+  antenna.add(antStem)
+  const antKnuckle = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.72, 24), matJoint)
+  antKnuckle.rotation.z = Math.PI / 2
+  antKnuckle.position.y = 0.52
+  antenna.add(antKnuckle)
+  for (const s of [1, -1]) {
+    const pinCap = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.06, 20), matGroove)
+    pinCap.rotation.z = Math.PI / 2
+    pinCap.position.set(s * 0.39, 0.52, 0)
+    antenna.add(pinCap)
+  }
+  const rod = new THREE.Group()
+  const rodShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 3.6, 16), matRubber)
+  rodShaft.position.y = 1.8
+  rod.add(rodShaft)
+  const rodTip = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 10), matRubber)
+  rodTip.position.y = 3.6
+  rod.add(rodTip)
+  rod.position.y = 0.52
+  rod.rotation.x = -0.22
+  antenna.add(rod)
+  antenna.position.set(4.0, 1.6, -2.6)
+  g.add(antenna)
+
+  // status LED
+  const ledRing = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.1, 24), matAlu)
+  ledRing.position.set(-3.6, 1.6, -2.3)
+  g.add(ledRing)
+  const ledCore = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), matLed)
+  ledCore.position.set(-3.6, 1.66, -2.3)
+  g.add(ledCore)
+  const ledDome = new THREE.Mesh(new THREE.SphereGeometry(0.26, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), matLedDome)
+  ledDome.position.set(-3.6, 1.64, -2.3)
+  g.add(ledDome)
+  noShadow.push(ledDome)
+
+  // printed label
+  const label = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.6, 3.4),
+    new THREE.MeshStandardMaterial({ map: labelTex, transparent: true, roughness: 0.74, metalness: 0.02, envMapIntensity: 0.45 }),
+  )
+  label.rotation.x = -Math.PI / 2
+  label.position.set(0.6, 1.615, 0.35)
+  g.add(label)
+  noShadow.push(label)
+
+  // mounting flanges + gasket-sealed captive screws
+  function makeFlange() {
+    const w = 2.5
+    const depth = 0.85
+    const r = 0.26
+    const shape = new THREE.Shape()
+    shape.moveTo(0, -w)
+    shape.lineTo(depth - r, -w)
+    shape.quadraticCurveTo(depth, -w, depth, -w + r)
+    shape.lineTo(depth, w - r)
+    shape.quadraticCurveTo(depth, w, depth - r, w)
+    shape.lineTo(0, w)
+    shape.lineTo(0, -w)
+    const hole = new THREE.Path()
+    hole.absarc(0.45, 0, 0.22, 0, Math.PI * 2, true)
+    shape.holes.push(hole)
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.26, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2, curveSegments: 24 })
+    geo.rotateX(Math.PI / 2)
+    return geo
+  }
+  const flangeR = new THREE.Mesh(makeFlange(), matTop)
+  flangeR.position.set(5.42, 1.58, 0)
+  g.add(flangeR)
+  const flangeL = new THREE.Mesh(makeFlange(), matTop)
+  flangeL.rotation.y = Math.PI
+  flangeL.position.set(-5.42, 1.58, 0)
+  g.add(flangeL)
+
+  for (const sx of [1, -1]) {
+    const washer = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.055, 10, 36), matGasket)
+    washer.rotation.x = Math.PI / 2
+    washer.position.set(sx * 5.87, 1.615, 0)
+    g.add(washer)
+    const screwHead = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.3, 0.14, 24), matAlu)
+    screwHead.position.set(sx * 5.87, 1.68, 0)
+    g.add(screwHead)
+    const screwDome = new THREE.Mesh(new THREE.SphereGeometry(0.27, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), matAlu)
+    screwDome.scale.set(1, 0.35, 1)
+    screwDome.position.set(sx * 5.87, 1.75, 0)
+    g.add(screwDome)
+    const shank = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.65, 16), matAlu)
+    shank.position.set(sx * 5.87, 1.34, 0)
+    g.add(shank)
+  }
+
+  // rugged details
+  for (const sx of [1, -1]) {
+    for (const sz of [1, -1]) {
+      const bumper = new THREE.Mesh(new RoundedBoxGeometry(1.6, 3.5, 1.6, 3, 0.5), matBumper)
+      bumper.position.set(sx * 5.15, 0, sz * 3.65)
+      g.add(bumper)
+    }
+  }
+
+  const gland = new THREE.Group()
+  const glandNut = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 6), matJoint)
+  glandNut.rotation.z = Math.PI / 2
+  glandNut.position.x = 0.15
+  gland.add(glandNut)
+  const glandBody = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.42, 20), matJoint)
+  glandBody.rotation.z = Math.PI / 2
+  glandBody.position.x = 0.5
+  gland.add(glandBody)
+  for (const dx of [0.4, 0.52, 0.64]) {
+    const ridge = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.025, 8, 24), matGroove)
+    ridge.rotation.y = Math.PI / 2
+    ridge.position.x = dx
+    gland.add(ridge)
+  }
+  const glandTip = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.27, 0.3, 16), matRubber)
+  glandTip.rotation.z = -Math.PI / 2
+  glandTip.position.x = 0.85
+  gland.add(glandTip)
+  gland.position.set(5.5, -0.85, 1.8)
+  g.add(gland)
+
+  for (const hx of [-1.1, 1.35]) {
+    const weep = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.08, 12), matHole)
+    weep.rotation.x = Math.PI / 2
+    weep.position.set(hx, -1.38, 3.99)
+    g.add(weep)
+  }
+
+  for (const sz of [1, -1]) {
+    for (const bx of [-3.4, 0, 3.4]) {
+      const bossBump = new THREE.Mesh(new RoundedBoxGeometry(0.55, 0.8, 0.22, 2, 0.1), matTop)
+      bossBump.position.set(bx, -0.2, sz * 3.98)
+      g.add(bossBump)
+    }
+  }
+
+  const sticker = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.7, 1.06),
+    new THREE.MeshStandardMaterial({ map: stickerTex, roughness: 0.6, metalness: 0 }),
+  )
+  sticker.rotation.x = -Math.PI / 2
+  sticker.position.set(-4.25, 1.612, 2.2)
+  g.add(sticker)
+  noShadow.push(sticker)
+
+  function addAo(x, y, z, size, facing) {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(size, size),
+      new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false }),
+    )
+    if (facing === 'x') m.rotation.y = Math.PI / 2
+    else m.rotation.x = -Math.PI / 2
+    m.position.set(x, y, z)
+    m.renderOrder = 1
+    g.add(m)
+    noShadow.push(m)
+  }
+  addAo(4.0, 1.604, -2.6, 2.3)
+  addAo(-3.6, 1.603, -2.3, 1.1)
+  addAo(5.52, -0.85, 1.8, 1.5, 'x')
+
+  return { g, noShadow }
+}
+
+/* ------------------------------ the bin ------------------------------ */
+const matCan = new THREE.MeshPhysicalMaterial({
+  color: 0x76808a, roughness: 0.68, metalness: 0.02,
+  bumpMap: moldTex, bumpScale: 0.06, envMapIntensity: 0.45,
+  clearcoat: 0.08, clearcoatRoughness: 0.6, side: THREE.DoubleSide,
+})
+const matCanLid = new THREE.MeshPhysicalMaterial({
+  color: 0x525c66, roughness: 0.66, metalness: 0.02,
+  bumpMap: moldTex, bumpScale: 0.05, envMapIntensity: 0.45,
+  clearcoat: 0.08, clearcoatRoughness: 0.6, side: THREE.DoubleSide,
+})
+const matTrash = new THREE.MeshStandardMaterial({ color: 0x2b2723, roughness: 1, metalness: 0, envMapIntensity: 0.15 })
+const matBracket = new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.48, metalness: 0.35, envMapIntensity: 0.6 })
+
+const CAN = { rTop: 27, rBottom: 21.5, h: 64 }
+
+function buildCan({ withTrash }) {
+  const g = new THREE.Group()
+
+  const wall = new THREE.Mesh(
+    new THREE.CylinderGeometry(CAN.rTop, CAN.rBottom, CAN.h, 48, 1, true),
+    matCan,
+  )
+  wall.position.y = CAN.h / 2
+  g.add(wall)
+
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(CAN.rBottom, CAN.rBottom - 0.5, 1.6, 48), matCan)
+  base.position.y = 0.8
+  g.add(base)
+
+  const rimRing = new THREE.Mesh(new THREE.TorusGeometry(CAN.rTop + 0.4, 1.2, 14, 64), matCan)
+  rimRing.rotation.x = Math.PI / 2
+  rimRing.position.y = CAN.h
+  g.add(rimRing)
+
+  // horizontal reinforcement bands, Brute-style
+  for (const [y, frac] of [[18, 0.32], [38, 0.63]]) {
+    const r = CAN.rBottom + (CAN.rTop - CAN.rBottom) * frac
+    const band = new THREE.Mesh(new THREE.TorusGeometry(r + 0.35, 0.5, 10, 64), matCan)
+    band.rotation.x = Math.PI / 2
+    band.position.y = y
+    g.add(band)
+  }
+
+  if (withTrash) {
+    // shadowy contents so the "pings down at the waste" story reads
+    const surface = new THREE.Mesh(new THREE.CircleGeometry(22.5, 40), matTrash)
+    surface.rotation.x = -Math.PI / 2
+    surface.position.y = 25
+    g.add(surface)
+    for (const [x, z, s] of [[-7, 4, 6], [6, -5, 5], [1, 9, 4.5], [-3, -9, 4]]) {
+      const lump = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 1), matTrash)
+      lump.scale.y = 0.55
+      lump.position.set(x, 25.5, z)
+      lump.rotation.y = x * 1.7
+      g.add(lump)
+    }
+  }
+  return g
+}
+
+const noShadowAll = []
+
+/* ---- bin A: hinged lid (used for both 'closed' and 'open' modes) ---- */
+const binLidded = new THREE.Group()
+binLidded.add(buildCan({ withTrash: true }))
+
+// hinge hardware on the can rim (stays put when the lid opens)
+const hingeBase = new THREE.Mesh(new RoundedBoxGeometry(10, 2.2, 2.6, 2, 0.5), matCanLid)
+hingeBase.position.set(0, CAN.h + 0.6, -(CAN.rTop + 1.4))
+binLidded.add(hingeBase)
+const hingePin = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 13, 16), matJoint)
+hingePin.rotation.z = Math.PI / 2
+hingePin.position.set(0, CAN.h + 1.8, -(CAN.rTop + 0.4))
+binLidded.add(hingePin)
+
+const lidGroup = new THREE.Group()
+lidGroup.position.set(0, CAN.h + 1.8, -(CAN.rTop + 0.4)) // pivots on the pin
+binLidded.add(lidGroup)
+
+const lidCap = new THREE.Mesh(new THREE.CylinderGeometry(CAN.rTop + 1.9, CAN.rTop + 1.9, 1.5, 56), matCanLid)
+lidCap.position.set(0, 0.2, CAN.rTop + 0.4)
+lidGroup.add(lidCap)
+const lidDome = new THREE.Mesh(new THREE.SphereGeometry(CAN.rTop - 2, 40, 18, 0, Math.PI * 2, 0, Math.PI / 2), matCanLid)
+lidDome.scale.set(1, 0.14, 1)
+lidDome.position.set(0, 0.95, CAN.rTop + 0.4)
+lidGroup.add(lidDome)
+const lidLip = new THREE.Mesh(new THREE.CylinderGeometry(CAN.rTop + 1.6, CAN.rTop + 1.6, 2.4, 56, 1, true), matCanLid)
+lidLip.position.set(0, -1.3, CAN.rTop + 0.4)
+lidGroup.add(lidLip)
+// lid-side hinge knuckles
+for (const kx of [-3.5, 3.5]) {
+  const knuckle = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 2.4, 16), matCanLid)
+  knuckle.rotation.z = Math.PI / 2
+  knuckle.position.set(kx, 0, 0)
+  lidGroup.add(knuckle)
+}
+
+// the sensor, screwed to the lid underside, transducer facing down
+const devLid = buildDevice()
+devLid.g.position.set(0, -2.4, CAN.rTop + 0.4)
+lidGroup.add(devLid.g)
+noShadowAll.push(...devLid.noShadow)
+
+scene.add(binLidded)
+
+/* ---------- bin B: open top + rim-clip bracket ('clip' mode) ---------- */
+const binOpen = new THREE.Group()
+binOpen.add(buildCan({ withTrash: true }))
+
+const clipGroup = new THREE.Group()
+clipGroup.position.set(CAN.rTop - 0.2, CAN.h + 0.2, 0)
+binOpen.add(clipGroup)
+
+// over-rim C-profile: bridge, outer plate (with thumbscrew), inner plate
+const bridge = new THREE.Mesh(new RoundedBoxGeometry(6.4, 1.0, 8.5, 2, 0.3), matBracket)
+bridge.position.set(0.4, 1.6, 0)
+clipGroup.add(bridge)
+const outerPlate = new THREE.Mesh(new RoundedBoxGeometry(1.0, 7.5, 8.5, 2, 0.3), matBracket)
+outerPlate.position.set(3.1, -1.6, 0)
+clipGroup.add(outerPlate)
+const innerPlate = new THREE.Mesh(new RoundedBoxGeometry(1.0, 8.5, 8.5, 2, 0.3), matBracket)
+innerPlate.position.set(-2.3, -2.1, 0)
+clipGroup.add(innerPlate)
+
+// thumbscrew clamps the bracket against the outside of the bin wall
+const screwShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 2.6, 16), matAlu)
+screwShaft.rotation.z = Math.PI / 2
+screwShaft.position.set(3.9, -3.4, 0)
+clipGroup.add(screwShaft)
+const screwKnob = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 1.0, 20), matRubber)
+screwKnob.rotation.z = Math.PI / 2
+screwKnob.position.set(5.3, -3.4, 0)
+clipGroup.add(screwKnob)
+const knobRidge = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.14, 8, 28), matRubber)
+knobRidge.rotation.y = Math.PI / 2
+knobRidge.position.set(5.3, -3.4, 0)
+clipGroup.add(knobRidge)
+
+// shelf + sensor, tipped a few degrees toward the middle of the bin
+const shelfAssembly = new THREE.Group()
+shelfAssembly.position.set(-2.3, -6.1, 0)
+shelfAssembly.rotation.z = 0.16
+clipGroup.add(shelfAssembly)
+
+const shelf = new THREE.Mesh(new RoundedBoxGeometry(11.5, 0.9, 9, 2, 0.3), matBracket)
+shelf.position.set(-5.2, -0.45, 0)
+shelfAssembly.add(shelf)
+for (const gz of [-2.6, 2.6]) { // gussets so it reads rigid
+  const gusset = new THREE.Mesh(new RoundedBoxGeometry(0.7, 3.2, 1.0, 2, 0.2), matBracket)
+  gusset.position.set(-0.9, 1.4, gz)
+  shelfAssembly.add(gusset)
+}
+
+const devClip = buildDevice()
+devClip.g.rotation.y = Math.PI / 2 // long axis along the rim
+devClip.g.position.set(-5.2, -2.72, 0)
+shelfAssembly.add(devClip.g)
+noShadowAll.push(...devClip.noShadow)
+
+scene.add(binOpen)
+
+/* ------- bin C: outdoor park can with domed rain cap ('park' mode) ------- */
+// Classic slatted-steel sidewalk receptacle: vertical slats with a tulip
+// flare, and a mushroom cap held above the opening by a cage of support
+// bars. The sensor hangs from a spider bracket that clamps three of those
+// existing bars — a ceiling mount over the opening, zero holes drilled.
+const matPark = new THREE.MeshPhysicalMaterial({
+  color: 0x1a1d1f, roughness: 0.42, metalness: 0.75,
+  clearcoat: 0.25, clearcoatRoughness: 0.35, envMapIntensity: 0.7,
+})
+
+const binPark = new THREE.Group()
+
+const SLATS = 26
+for (let i = 0; i < SLATS; i++) {
+  const a = (i / SLATS) * Math.PI * 2
+  // straight body slat — wide enough that gaps read as narrow slots
+  const slatG = new THREE.Group()
+  slatG.rotation.y = a
+  const slat = new THREE.Mesh(new RoundedBoxGeometry(4.4, 50, 0.7, 1, 0.2), matPark)
+  slat.position.set(0, 29, 24)
+  slatG.add(slat)
+  // flared top segment, leaning outward
+  const flare = new THREE.Mesh(new RoundedBoxGeometry(4.4, 11.5, 0.7, 1, 0.2), matPark)
+  flare.position.set(0, 59.2, 25.1)
+  flare.rotation.x = -0.27
+  slatG.add(flare)
+  binPark.add(slatG)
+}
+
+// rings and base
+const parkRim = new THREE.Mesh(new THREE.TorusGeometry(28.4, 1.0, 14, 72), matPark)
+parkRim.rotation.x = Math.PI / 2
+parkRim.position.y = 64.5
+binPark.add(parkRim)
+const parkBand = new THREE.Mesh(new THREE.TorusGeometry(24.7, 0.8, 12, 72), matPark)
+parkBand.rotation.x = Math.PI / 2
+parkBand.position.y = 52
+binPark.add(parkBand)
+const parkBase = new THREE.Mesh(new THREE.TorusGeometry(24.5, 1.0, 12, 72), matPark)
+parkBase.rotation.x = Math.PI / 2
+parkBase.position.y = 3.5
+binPark.add(parkBase)
+const parkFloor = new THREE.Mesh(new THREE.CylinderGeometry(24, 23.6, 2, 48), matPark)
+parkFloor.position.y = 1.2
+binPark.add(parkFloor)
+
+// cap-support cage: six bars + inner ring
+const BAR_R = 13.5
+for (let i = 0; i < 6; i++) {
+  const a = (i / 6) * Math.PI * 2
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 18.5, 14), matPark)
+  bar.position.set(Math.sin(a) * BAR_R, 70, Math.cos(a) * BAR_R)
+  binPark.add(bar)
+}
+const cageRing = new THREE.Mesh(new THREE.TorusGeometry(BAR_R, 0.5, 10, 48), matPark)
+cageRing.rotation.x = Math.PI / 2
+cageRing.position.y = 62
+binPark.add(cageRing)
+
+// mushroom rain cap with a flat metal underside
+const capDome = new THREE.Mesh(new THREE.SphereGeometry(21, 44, 20, 0, Math.PI * 2, 0, Math.PI / 2), matPark)
+capDome.scale.set(1, 0.5, 1)
+capDome.position.y = 79
+binPark.add(capDome)
+const capSkirt = new THREE.Mesh(new THREE.CylinderGeometry(21, 21, 1.4, 44), matPark)
+capSkirt.position.y = 78.6
+binPark.add(capSkirt)
+const capUnder = new THREE.Mesh(new THREE.CylinderGeometry(20.8, 20.8, 0.5, 44), matPark)
+capUnder.position.y = 78.1
+binPark.add(capUnder)
+
+// shadowy contents, visible through the open throat from above
+const parkTrash = new THREE.Mesh(new THREE.CircleGeometry(22, 40), matTrash)
+parkTrash.rotation.x = -Math.PI / 2
+parkTrash.position.y = 34
+binPark.add(parkTrash)
+for (const [x, z, s] of [[-6, 3, 5.5], [5, -4, 5], [0, 8, 4]]) {
+  const lump = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 1), matTrash)
+  lump.scale.y = 0.55
+  lump.position.set(x, 34.5, z)
+  lump.rotation.y = x * 2.1
+  binPark.add(lump)
+}
+
+// spider bracket: hub plate + three arms with split clamp collars around
+// every other support bar — retrofit-friendly, nothing drilled into the bin
+const spider = new THREE.Group()
+spider.position.y = 76.8
+binPark.add(spider)
+
+const hub = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.2, 0.9, 36), matBracket)
+spider.add(hub)
+for (let i = 0; i < 3; i++) {
+  const armG = new THREE.Group()
+  armG.rotation.y = (i / 3) * Math.PI * 2
+  const arm = new THREE.Mesh(new RoundedBoxGeometry(2.2, 0.9, 7.6, 2, 0.25), matBracket)
+  arm.position.set(0, 0, 10.4)
+  armG.add(arm)
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 3.4, 20), matBracket)
+  sleeve.position.set(0, 0, BAR_R)
+  armG.add(sleeve)
+  for (const sy of [1.35, -1.35]) { // split-clamp seam rings
+    const seamRing = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.16, 8, 24), matBracket)
+    seamRing.rotation.x = Math.PI / 2
+    seamRing.position.set(0, sy, BAR_R)
+    armG.add(seamRing)
+  }
+  const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.7, 6), matAlu)
+  bolt.rotation.x = Math.PI / 2
+  bolt.position.set(0, 0, BAR_R + 1.5)
+  armG.add(bolt)
+  spider.add(armG)
+}
+
+// the sensor, hanging from the hub, dead-centre over the opening
+const devPark = buildDevice()
+devPark.g.position.set(0, 74.5, 0)
+binPark.add(devPark.g)
+noShadowAll.push(...devPark.noShadow)
+
+scene.add(binPark)
+
+/* --------------------------- shadow flags --------------------------- */
+for (const root of [binLidded, binOpen, binPark]) {
+  root.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true
+      o.receiveShadow = true
+    }
+  })
+}
+for (const m of noShadowAll) {
+  m.castShadow = false
+  m.receiveShadow = false
+}
+
+/* ------------------------------ modes ------------------------------ */
+const MODES = [
+  {
+    id: 'closed',
+    labelBtn: 'Lid closed',
+    lidAngle: 0,
+    show: 'lidded',
+    camera: { pos: [125, 88, 170], target: [0, 34, 0] },
+    caption: 'Hinged-lid bin, lid closed — the everyday view. The BS-100 is completely hidden under the lid: nothing to see, snag, or tamper with.',
+    hotspots: [
+      {
+        resolve: () => new THREE.Vector3(0, CAN.h + 4.6, 0),
+        title: 'Sensor hidden inside',
+        body: 'The BS-100 sits under this lid, invisible from outside. Open the "Lid open" view to see the mounting.',
+      },
+    ],
+  },
+  {
+    id: 'open',
+    labelBtn: 'Lid open',
+    lidAngle: -1.95,
+    show: 'lidded',
+    camera: { pos: [52, 100, 112], target: [0, 76, -20] },
+    caption: 'Lid tilted open — the sensor screws to the lid underside through its two mounting flanges, transducer aimed straight down into the bin when closed.',
+    hotspots: [
+      {
+        resolve: () => devLid.g.localToWorld(new THREE.Vector3(0, -2.6, 0)),
+        title: 'BS-100 on the lid underside',
+        body: 'Mounted face-down: when the lid closes, the ultrasonic transducer points straight at the waste below.',
+      },
+      {
+        resolve: () => devLid.g.localToWorld(new THREE.Vector3(5.87, 2.4, 0)),
+        title: 'Flange screws',
+        body: 'Two gasket-sealed screws through the sensor\'s mounting flanges fasten it flat against the lid.',
+      },
+    ],
+  },
+  {
+    id: 'clip',
+    labelBtn: 'Rim clip',
+    lidAngle: 0,
+    show: 'open',
+    camera: { pos: [125, 92, 78], target: [14, 50, 0] },
+    caption: 'Open-top bin — a powder-coated bracket hooks over the rim, a thumbscrew clamps it to the wall, and the sensor rides just inside the opening, tipped toward the middle of the bin.',
+    hotspots: [
+      {
+        resolve: () => clipGroup.localToWorld(new THREE.Vector3(0.4, 2.6, 0)),
+        title: 'Over-rim hook',
+        body: 'The C-profile hangs on the rim itself — no drilling, works on any open-top bin with a lip.',
+      },
+      {
+        resolve: () => clipGroup.localToWorld(new THREE.Vector3(5.9, -3.4, 0)),
+        title: 'Thumbscrew clamp',
+        body: 'Clamps the bracket tight against the bin wall so a tossed bottle or a bump won\'t knock it loose.',
+      },
+      {
+        resolve: () => devClip.g.localToWorld(new THREE.Vector3(0, -2.6, 0)),
+        title: 'Angled at the waste',
+        body: 'The shelf tips the sensor a few degrees toward the centre, so the ultrasonic cone covers the pile, not the wall.',
+      },
+    ],
+  },
+  {
+    id: 'park',
+    labelBtn: 'Park bin',
+    lidAngle: 0,
+    show: 'park',
+    camera: { pos: [115, 98, 150], target: [0, 52, 0] },
+    caption: 'Outdoor park can — a spider bracket clamps around three of the existing cap-support bars and hangs the sensor dead-centre under the rain cap, facing straight down the open throat. A ceiling mount, with zero holes drilled in the bin.',
+    hotspots: [
+      {
+        resolve: () => spider.localToWorld(new THREE.Vector3(0, 0.6, 15.6)),
+        title: 'Clamp collars',
+        body: 'Split sleeves bolt around three of the bars that already hold the cap up — pure retrofit, nothing drilled, fits the most common sidewalk can as-is.',
+      },
+      {
+        resolve: () => devPark.g.localToWorld(new THREE.Vector3(0, -2.6, 0)),
+        title: 'Clear view down the throat',
+        body: 'Centred in the opening between cap and basket, well inside the ring of support bars — the ultrasonic cone sees only the waste below.',
+      },
+      {
+        resolve: () => new THREE.Vector3(12, 84, 12),
+        title: 'The cap is the ceiling',
+        body: 'The rain dome shields the sensor from weather and reach, like a camera on a ceiling mount. On steel caps, a magnet-pad variant installs with no tools at all.',
+      },
+    ],
+  },
+]
+
+const calloutEl = document.getElementById('callout')
+const calloutTitle = document.getElementById('callout-title')
+const calloutBody = document.getElementById('callout-body')
+const captionEl = document.getElementById('modeCaption')
+const switchEl = document.getElementById('modeSwitch')
+
+let activeHotspots = []
+let activeRoot = binLidded
+let activeCallout = null
+
+function closeCallout() {
+  activeCallout = null
+  calloutEl.classList.remove('open')
+  document.querySelectorAll('.hotspot').forEach((d) => d.classList.remove('active'))
+}
+renderer.domElement.addEventListener('pointerdown', closeCallout)
+
+function setMode(mode) {
+  lidGroup.rotation.x = mode.lidAngle
+  const ROOTS = { lidded: binLidded, open: binOpen, park: binPark }
+  for (const [id, root] of Object.entries(ROOTS)) root.visible = id === mode.show
+  activeRoot = ROOTS[mode.show]
+
+  camera.position.set(...mode.camera.pos)
+  controls.target.set(...mode.camera.target)
+  controls.update()
+
+  captionEl.textContent = mode.caption
+  document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.id === mode.id))
+
+  // resolve hotspot anchors for this pose
+  scene.updateMatrixWorld(true)
+  closeCallout()
+  document.querySelectorAll('.hotspot').forEach((d) => d.remove())
+  activeHotspots = mode.hotspots.map((h) => {
+    const el = document.createElement('button')
+    el.className = 'hotspot'
+    el.setAttribute('aria-label', h.title)
+    const spot = { ...h, pos: h.resolve(), el }
+    el.addEventListener('click', (e) => {
+      e.stopPropagation()
+      if (activeCallout === spot) {
+        closeCallout()
+      } else {
+        activeCallout = spot
+        calloutTitle.textContent = spot.title
+        calloutBody.textContent = spot.body
+        calloutEl.classList.add('open')
+        document.querySelectorAll('.hotspot').forEach((d) => d.classList.remove('active'))
+        el.classList.add('active')
+      }
+    })
+    document.body.appendChild(el)
+    return spot
+  })
+}
+
+for (const mode of MODES) {
+  const btn = document.createElement('button')
+  btn.className = 'mode-btn'
+  btn.dataset.id = mode.id
+  btn.textContent = mode.labelBtn
+  btn.addEventListener('click', () => setMode(mode))
+  switchEl.appendChild(btn)
+}
+
+/* --------------------------- render loop --------------------------- */
+const raycaster = new THREE.Raycaster()
+const clock = new THREE.Clock()
+
+function updateHotspots() {
+  for (const h of activeHotspots) {
+    const projected = h.pos.clone().project(camera)
+    const x = (projected.x * 0.5 + 0.5) * window.innerWidth
+    const y = (-projected.y * 0.5 + 0.5) * window.innerHeight
+    h.el.style.left = `${x}px`
+    h.el.style.top = `${y}px`
+
+    const dist = camera.position.distanceTo(h.pos)
+    raycaster.set(camera.position, h.pos.clone().sub(camera.position).normalize())
+    const hit = raycaster.intersectObject(activeRoot, true)
+    const occluded = projected.z > 1 || (hit.length > 0 && hit[0].distance < dist - 1.2)
+    h.el.classList.toggle('occluded', occluded)
+
+    if (activeCallout === h) {
+      const cx = Math.min(Math.max(x + 20, 12), window.innerWidth - 247)
+      const cy = Math.min(Math.max(y - 30, 12), window.innerHeight - 120)
+      calloutEl.style.left = `${cx}px`
+      calloutEl.style.top = `${cy}px`
+      if (occluded) closeCallout()
+    }
+  }
+}
+
+function ledPulse(t) {
+  const phase = t % 3.4
+  const spike = (p, at) => Math.exp(-Math.pow((p - at) * 18, 2))
+  return 0.35 + 2.2 * (spike(phase, 0.15) + spike(phase, 0.55))
+}
+
+function animate() {
+  requestAnimationFrame(animate)
+  controls.update()
+  matLed.emissiveIntensity = ledPulse(clock.getElapsedTime())
+  renderer.render(scene, camera)
+  updateHotspots()
+}
+
+setMode(MODES[0])
+animate()
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight
+  camera.updateProjectionMatrix()
+  renderer.setSize(window.innerWidth, window.innerHeight)
+})
+
+setTimeout(() => document.getElementById('hint').classList.add('hidden'), 14000)
+</script>
+</body>
+</html>

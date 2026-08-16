@@ -13,4 +13,5 @@
 import { simulator } from './simulator'
 import { sensorApi } from './sensorApi'
 
-export const dataSource = import.meta.env.VITE_DATA_SOURCE === 'live' ? sensorApi : simulator
+export const isLive = import.meta.env.VITE_DATA_SOURCE === 'live'
+export const dataSource = isLive ? sensorApi : simulator

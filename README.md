@@ -40,7 +40,8 @@ Run live:
 
 ```bash
 npm run dev:live          # starts the Express/WebSocket backend AND vite,
-                           # with VITE_DATA_SOURCE=live already wired via proxy
+                           # with VITE_DATA_SOURCE=live set for you (cross-platform,
+                           # via cross-env — works the same in bash, cmd, PowerShell)
 ```
 
 Then register a device and feed it a reading — either by hand:

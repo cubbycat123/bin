@@ -1,0 +1,107 @@
+import { useEffect, useRef } from 'react'
+import L from 'leaflet'
+
+const TILE_URL = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
+const TILE_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+
+function pinIcon(bin, selected) {
+  return L.divIcon({
+    className: 'bin-pin-anchor',
+    html: `<div class="bin-pin bin-pin--${bin.status}${selected ? ' bin-pin--selected' : ''}">${
+      bin.status === 'offline' ? '?' : `${Math.round(bin.fillPercentage)}%`
+    }</div>`,
+    iconSize: [40, 40],
+    iconAnchor: [20, 20],
+  })
+}
+
+export default function MapView({ bins, selectedId, onSelect }) {
+  const containerRef = useRef(null)
+  const mapRef = useRef(null)
+  const markersRef = useRef(new Map())
+  const onSelectRef = useRef(onSelect)
+  onSelectRef.current = onSelect
+
+  // create the map once
+  useEffect(() => {
+    const map = L.map(containerRef.current, { zoomControl: true, attributionControl: true })
+    L.tileLayer(TILE_URL, { attribution: TILE_ATTRIBUTION, maxZoom: 19 }).addTo(map)
+    mapRef.current = map
+
+    const ro = new ResizeObserver(() => map.invalidateSize())
+    ro.observe(containerRef.current)
+
+    return () => {
+      ro.disconnect()
+      map.remove()
+      mapRef.current = null
+      markersRef.current = new Map()
+    }
+  }, [])
+
+  // fit to the fleet once on mount — after a tick, so the container has its
+  // real size (fitting a zero-height container zooms out to the whole world)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || bins.length === 0) return
+    const bounds = L.latLngBounds(bins.map((b) => [b.lat, b.lng]))
+    map.setView(bounds.getCenter(), 13) // sane fallback view immediately
+    const t = setTimeout(() => {
+      map.invalidateSize()
+      map.fitBounds(bounds.pad(0.15))
+    }, 60)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // keep markers in sync with bins
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const markers = markersRef.current
+    const seen = new Set()
+
+    for (const bin of bins) {
+      seen.add(bin.id)
+      const icon = pinIcon(bin, bin.id === selectedId)
+      let marker = markers.get(bin.id)
+      if (!marker) {
+        marker = L.marker([bin.lat, bin.lng], { icon, title: bin.name })
+        marker.on('click', () => onSelectRef.current(bin.id))
+        marker.addTo(map)
+        markers.set(bin.id, marker)
+      } else {
+        marker.setIcon(icon)
+        marker.setLatLng([bin.lat, bin.lng])
+      }
+    }
+    for (const [id, marker] of markers) {
+      if (!seen.has(id)) {
+        marker.remove()
+        markers.delete(id)
+      }
+    }
+  }, [bins, selectedId])
+
+  // pan to a bin when it gets selected (e.g. "Locate" from the alerts panel)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !selectedId) return
+    const bin = bins.find((b) => b.id === selectedId)
+    if (bin) map.panTo([bin.lat, bin.lng])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId])
+
+  return (
+    <div className="map-wrap">
+      <div ref={containerRef} className="map-container" />
+      <div className="map-legend">
+        <span><i className="dot bg--ok" /> &lt;50% OK</span>
+        <span><i className="dot bg--warning" /> 50–85% Warning</span>
+        <span><i className="dot bg--full" /> &gt;85% Full</span>
+        <span><i className="dot bg--offline" /> Offline</span>
+      </div>
+    </div>
+  )
+}

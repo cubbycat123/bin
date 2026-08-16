@@ -14,11 +14,42 @@ There are two views on the same data:
 
 ## Run it
 
+**Prerequisites:** [Node.js](https://nodejs.org) (18 or newer — the installer
+also gives you `npm`). No database, no accounts, nothing else to set up for
+the default demo mode.
+
+Get the code — either clone it:
+
 ```bash
-npm install
-npm run dev      # dev server
-npm run build    # production build in dist/
+git clone https://github.com/cubbycat123/bin.git binsight
+cd binsight
 ```
+
+or use GitHub's "Code" → "Download ZIP" button and extract it, then open a
+terminal in that folder (on Windows: open the folder in File Explorer, type
+`powershell` in the address bar, press Enter; on Mac: open Terminal, type
+`cd ` with a trailing space, then drag the folder in).
+
+Then, from inside the project folder:
+
+```bash
+npm install      # one-time setup — installs dependencies
+npm run dev      # starts the dev server
+```
+
+Open **http://localhost:5173** — that's the dashboard, running in demo mode
+(fake sensor data, no backend required). `Ctrl+C` in the terminal stops it.
+
+For a production build:
+
+```bash
+npm run build     # outputs to dist/
+npm run preview   # serve that build locally to double-check it
+```
+
+These commands are identical on Windows, Mac, and Linux — the only
+platform-specific part is opening a terminal *in* the project folder (see
+above).
 
 ## Live data (real sensors)
 

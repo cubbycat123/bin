@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-// HARDWARE INTEGRATION POINT: swap './simulator' for the real sensor API
-// module when hardware exists — see the header comment in src/simulator.js.
-import { simulator, needsAttention } from './simulator'
+// dataSource picks simulator.js or sensorApi.js based on VITE_DATA_SOURCE —
+// see src/dataSource.js. Everything below talks to `dataSource`, never to
+// either module directly, so this file doesn't change when hardware arrives.
+import { dataSource } from './dataSource'
+import { needsAttention } from './status'
 import Sidebar from './components/Sidebar'
 import Topbar from './components/Topbar'
 import Dashboard from './components/Dashboard'
@@ -19,13 +21,13 @@ const VIEW_TITLES = {
 }
 
 export default function App({ onOpenWorklist }) {
-  const [bins, setBins] = useState(() => simulator.getBins())
+  const [bins, setBins] = useState(() => dataSource.getBins())
   const [view, setView] = useState('dashboard')
   const [selectedId, setSelectedId] = useState(null)
   const [showAdd, setShowAdd] = useState(false)
   const [paused, setPaused] = useState(false)
 
-  useEffect(() => simulator.subscribe(setBins), [])
+  useEffect(() => dataSource.subscribe(setBins), [])
 
   const selected = bins.find((b) => b.id === selectedId) ?? null
   useEffect(() => {
@@ -35,7 +37,7 @@ export default function App({ onOpenWorklist }) {
   const alertCount = bins.filter(needsAttention).length
 
   const togglePaused = () => {
-    simulator.setPaused(!paused)
+    dataSource.setPaused(!paused)
     setPaused(!paused)
   }
 
@@ -68,7 +70,7 @@ export default function App({ onOpenWorklist }) {
               bins={bins}
               onSelect={setSelectedId}
               onLocate={locate}
-              onCollect={(id) => simulator.markCollected(id)}
+              onCollect={(id) => dataSource.markCollected(id)}
             />
           )}
           {view === 'route' && <RoutePanel bins={bins} onSelect={setSelectedId} />}
@@ -79,10 +81,10 @@ export default function App({ onOpenWorklist }) {
         <BinDetail
           bin={selected}
           onClose={() => setSelectedId(null)}
-          onCollect={() => simulator.markCollected(selected.id)}
+          onCollect={() => dataSource.markCollected(selected.id)}
           onRemove={() => {
             if (window.confirm(`Remove "${selected.name}" from the network?`)) {
-              simulator.removeBin(selected.id)
+              dataSource.removeBin(selected.id)
               setSelectedId(null)
             }
           }}
@@ -93,9 +95,12 @@ export default function App({ onOpenWorklist }) {
         <AddBinModal
           onClose={() => setShowAdd(false)}
           onAdd={(fields) => {
-            const bin = simulator.addBin(fields)
-            setShowAdd(false)
-            setSelectedId(bin.id)
+            // addBin returns synchronously from the simulator but a Promise
+            // from the live API (it's a POST) — Promise.resolve() handles both.
+            Promise.resolve(dataSource.addBin(fields)).then((bin) => {
+              setShowAdd(false)
+              setSelectedId(bin.id)
+            })
           }}
         />
       )}

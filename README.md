@@ -20,23 +20,65 @@ npm run dev      # dev server
 npm run build    # production build in dist/
 ```
 
-## Where the fake data lives (hardware handoff)
+## Live data (real sensors)
 
-**`src/simulator.js`** is the only file that fakes sensor telemetry. Its header
-comment documents the exact public interface (`getBins`, `subscribe`, `addBin`,
-`removeBin`, `markCollected`) that a real sensor API module must implement.
-Swap the single import at the top of `src/App.jsx` and the entire UI runs on
-real hardware data unchanged.
+The intended chain for real hardware:
+
+```
+trashcan chip --LoRaWAN radio--> gateway ("router") --Internet-->
+  LoRaWAN network server (TTN / ChirpStack / etc.) --HTTP webhook-->
+  POST /api/uplink (server/index.js) --WebSocket broadcast--> every open tab
+```
+
+`src/simulator.js` and `src/sensorApi.js` (`server/index.js` +
+`server/store.js` on the backend) implement the exact same frontend interface
+— `getBins`, `subscribe`, `addBin`, `removeBin`, `markCollected` — so the UI
+components never know which one is active. `src/dataSource.js` is the single
+switch between them, controlled by `VITE_DATA_SOURCE`.
+
+Run live:
+
+```bash
+npm run dev:live          # starts the Express/WebSocket backend AND vite,
+                           # with VITE_DATA_SOURCE=live already wired via proxy
+```
+
+Then register a device and feed it a reading — either by hand:
+
+```bash
+curl -X POST http://localhost:8787/api/bins \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Prototype 1","deviceId":"SN-2601","lat":43.6525,"lng":-79.3835}'
+
+curl -X POST http://localhost:8787/api/uplink \
+  -H "Content-Type: application/json" \
+  -d '{"deviceId":"SN-2601","fillPercentage":42,"batteryPercentage":91}'
+```
+
+or with the stand-in sensor script, which posts to the same endpoint on a
+timer so you can watch the dashboard update live without any hardware:
+
+```bash
+node server/simulate-uplink.js SN-2601 --watch
+```
+
+**No LoRaWAN gateway yet?** `POST /api/uplink` is the same endpoint a real
+network server's webhook will call later — nothing changes on this end when
+the gateway shows up. In the meantime, if your prototype boards have WiFi
+(most LoRa dev boards do), they can hit that same endpoint directly over the
+local network for early bring-up testing.
 
 Business rules (status thresholds 50% / 85%, low-battery cutoff, offline
-timeout, brand name) live in `src/config.js`.
+timeout, brand name) live in `src/config.js`; status derivation itself lives
+in `src/status.js` so the simulator and the live backend can't disagree.
 
 ## Stack
 
-- React 18 + Vite
+- React 18 + Vite (frontend)
+- Express + `ws` (live backend — only needed for `npm run dev:live`)
 - Recharts (fill-level history charts)
 - Leaflet + CARTO basemap (map view — free tiles, no API key)
-- No backend, no database — state lives in the simulator module
+- Demo mode (`npm run dev`) needs no backend — state lives in the simulator module
 
 ## Notes
 

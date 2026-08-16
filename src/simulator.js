@@ -2,32 +2,18 @@
  * SIMULATED SENSOR DATA LAYER
  * ============================================================================
  *
- *   ██  HARDWARE INTEGRATION POINT — READ THIS BEFORE WIRING REAL SENSORS  ██
- *
  * Everything in this file fakes the telemetry that the real ultrasonic
- * fill-level sensors will eventually push over LoRaWAN / NB-IoT into the
- * cloud backend. The UI only talks to the public interface exported at the
- * bottom of this file, so a hardware integration pass should:
+ * fill-level sensors push over LoRaWAN / NB-IoT into the cloud backend. The
+ * UI only talks to the public interface exported at the bottom of this file.
  *
- *   1. Create a new module (e.g. `sensorApi.js`) with the SAME interface:
+ * The real-hardware counterpart already exists: `src/sensorApi.js` (frontend)
+ * + `server/index.js` + `server/store.js` (backend) implement this exact same
+ * interface — getBins, subscribe, addBin, removeBin, markCollected — backed
+ * by a WebSocket instead of a setInterval. `src/dataSource.js` is the single
+ * switch between the two; see the README's "Live data" section for how to
+ * run against it.
  *
- *        getBins()            -> Bin[]      // replace with GET  /api/bins
- *        subscribe(callback)  -> unsub fn   // replace with polling, SSE,
- *                                           //   WebSocket, or MQTT-over-WS —
- *                                           //   call `callback(bins)` whenever
- *                                           //   fresh readings arrive
- *        addBin(fields)       -> Bin        // replace with POST /api/bins
- *                                           //   (device provisioning)
- *        removeBin(id)                      // replace with DELETE /api/bins/:id
- *        markCollected(id)                  // real systems usually INFER this
- *                                           //   from a sudden fill-level drop;
- *                                           //   keep as manual override if useful
- *        setPaused(bool)                    // demo-only — delete
- *
- *   2. Swap the import in `src/App.jsx` from './simulator' to the new module.
- *      Nothing else in the UI needs to change.
- *
- * Bin shape the real API should return (same as the simulated one):
+ * Bin shape the real API returns (same as the simulated one):
  *
  *   {
  *     id, name, address, lat, lng,
@@ -51,12 +37,10 @@
  * times per day; the seeded 30-day history below uses that realistic cadence.
  * ==========================================================================*/
 
-import {
-  WARNING_THRESHOLD,
-  FULL_THRESHOLD,
-  OFFLINE_AFTER_MS,
-  LOW_BATTERY_THRESHOLD,
-} from './config'
+import { FULL_THRESHOLD } from './config'
+import { deriveStatus, needsAttention } from './status'
+
+export { deriveStatus, needsAttention }
 
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
@@ -98,20 +82,6 @@ const rand = (min, max) => min + Math.random() * (max - min)
 const randInt = (min, max) => Math.round(rand(min, max))
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 const round1 = (v) => Math.round(v * 10) / 10
-
-export function deriveStatus(bin, now = Date.now()) {
-  if (bin.isOffline || now - bin.lastUpdated > OFFLINE_AFTER_MS) return 'offline'
-  if (bin.fillPercentage > FULL_THRESHOLD) return 'full'
-  if (bin.fillPercentage >= WARNING_THRESHOLD) return 'warning'
-  return 'ok'
-}
-
-/** True if a bin needs a human to do something: collect it, check the
- * sensor, or swap the battery. Single source of truth for "does this count
- * as an alert?" so the sidebar badge can never disagree with the Alerts page. */
-export function needsAttention(bin) {
-  return bin.status === 'full' || bin.status === 'offline' || bin.batteryPercentage < LOW_BATTERY_THRESHOLD
-}
 
 /**
  * Builds a believable sawtooth history: fill climbs at the bin's rate with

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-// Same data layer as the dashboard (simulator or live API — see
-// src/dataSource.js) so both views always agree on bin state.
+// Same data layer as the dashboard (see src/dataSource.js) so both views
+// always agree on bin state.
 import { dataSource } from '../dataSource'
 import { WARNING_THRESHOLD } from '../config'
-import { IconCheck, IconChevronLeft } from '../icons'
+import { IconCheck, IconChevronLeft, IconWifiOff, Logo } from '../icons'
 
 const UNDO_MS = 5000
 
@@ -17,7 +17,9 @@ const UNDO_MS = 5000
  */
 export default function Worklist({ onBack }) {
   const [bins, setBins] = useState(() => dataSource.getBins())
+  const [status, setStatus] = useState(() => dataSource.getStatus())
   useEffect(() => dataSource.subscribe(setBins), [])
+  useEffect(() => dataSource.subscribeStatus(setStatus), [])
 
   const [pendings, setPendings] = useState([]) // { id, name, timer }
 
@@ -43,6 +45,13 @@ export default function Worklist({ onBack }) {
     .sort((a, b) => b.fillPercentage - a.fillPercentage)
   const latest = pendings[pendings.length - 1]
 
+  // "No bins over the threshold" and "no bins at all" both produce an empty
+  // list, but only the first one means the crew is actually done. Telling a
+  // custodian "all clear" when the fleet is empty or the feed is down would be
+  // a lie they'd act on.
+  const noFleet = bins.length === 0 && (status.loaded || status.connection === 'offline')
+  const disconnected = status.connection === 'offline'
+
   return (
     <div className="worklist">
       <header className="worklist-head">
@@ -51,13 +60,31 @@ export default function Worklist({ onBack }) {
         </button>
         <h1>Bin worklist</h1>
         <span className="worklist-count">
-          {rows.length === 0
-            ? 'All clear'
-            : `${rows.length} bin${rows.length === 1 ? '' : 's'} to empty`}
+          {noFleet
+            ? disconnected
+              ? 'No connection'
+              : 'No bins yet'
+            : rows.length === 0
+              ? 'All clear'
+              : `${rows.length} bin${rows.length === 1 ? '' : 's'} to empty`}
         </span>
       </header>
 
-      {rows.length === 0 ? (
+      {noFleet ? (
+        <div className="work-empty">
+          <span className={`work-empty-badge${disconnected ? ' work-empty-badge--off' : ''}`}>
+            {disconnected ? <IconWifiOff width={30} height={30} /> : <Logo width={32} height={32} />}
+          </span>
+          <p className="work-empty-title">
+            {disconnected ? "Can't reach the server" : 'No bins are being monitored yet'}
+          </p>
+          <p className="work-empty-sub">
+            {disconnected
+              ? 'This list needs a live connection to the BinSight server. Retrying automatically.'
+              : 'No sensors have been provisioned. Once a supervisor registers bins and their sensors start reporting, the ones that need emptying show up here.'}
+          </p>
+        </div>
+      ) : rows.length === 0 ? (
         <div className="work-empty">
           <span className="work-empty-badge">
             <IconCheck width={30} height={30} />

@@ -78,6 +78,9 @@ export default function Dashboard({ bins, onSelect }) {
         </label>
       </div>
 
+      {/* The zero-bins case never reaches here — App swaps in EmptyFleet
+          before rendering any view — so this only ever means "the filter
+          excluded everything". */}
       {shown.length === 0 ? (
         <div className="empty-state">No bins match this filter.</div>
       ) : (

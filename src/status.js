@@ -1,7 +1,7 @@
-// Status derivation shared by every data source (simulator today, the live
-// sensorApi once hardware is on the network). Keeping this here — instead of
-// duplicated inside each data source — means the simulator and the real
-// backend can never disagree about what counts as "full" or "offline".
+// Status derivation, shared by the frontend and the backend: server/store.js
+// imports this module too. Keeping the rules in one place — instead of
+// duplicating them on each side of the WebSocket — means the dashboard and
+// the server can never disagree about what counts as "full" or "offline".
 
 import {
   WARNING_THRESHOLD,

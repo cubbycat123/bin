@@ -183,21 +183,6 @@ button {
   border-top: 1px solid rgba(255, 255, 255, 0.09);
 }
 
-.sim-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #b7cdca;
-  font-size: 12.5px;
-  padding: 6px 4px;
-  border-radius: 7px;
-}
-
-.sim-toggle:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.07);
-}
-
 .sim-note {
   display: flex;
   align-items: center;
@@ -216,8 +201,16 @@ button {
   animation: pulse 2s ease-in-out infinite;
 }
 
-.pulse-dot--paused {
+/* Waiting on the first connection — present, but not claiming to be live. */
+.pulse-dot--idle {
   background: #94a3b8;
+  animation: none;
+}
+
+/* Feed is down. Red and still, so a disconnected tab can't be mistaken for a
+   quiet one. */
+.pulse-dot--down {
+  background: #f87171;
   animation: none;
 }
 
@@ -570,6 +563,85 @@ button {
 
 .empty-state svg {
   color: var(--ok);
+}
+
+/* --------- first-run / no-devices state (every view, when bins = 0) -------- */
+
+.fleet-empty {
+  max-width: 620px;
+  margin: 6vh auto 0;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 34px 34px 30px;
+  text-align: center;
+}
+
+.fleet-empty-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 18px;
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+  margin-bottom: 16px;
+}
+
+.fleet-empty-badge--off {
+  background: var(--off-bg);
+  color: var(--off);
+}
+
+.fleet-empty h2 {
+  margin: 0 0 8px;
+  font-size: 19px;
+}
+
+.fleet-empty-lead {
+  margin: 0 auto 22px;
+  max-width: 46ch;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.fleet-empty-steps {
+  margin: 0 0 24px;
+  padding: 0 0 0 20px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.fleet-empty-steps strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.fleet-empty code {
+  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 1px 5px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.fleet-empty-cmd {
+  display: block;
+  margin-top: 7px;
+  padding: 8px 10px;
+}
+
+.fleet-empty-foot {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
 }
 
 /* ---------------- map ---------------- */
@@ -963,6 +1035,24 @@ button {
   font-weight: 600;
 }
 
+/* Stands in for the chart while history loads, or when there's none yet. */
+.chart-note {
+  margin: 0;
+  padding: 74px 12px;
+  min-height: 210px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.chart-note--error {
+  color: var(--full);
+}
+
 .info-list {
   margin: 0;
   background: var(--surface);
@@ -1060,6 +1150,23 @@ button {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 4px;
+}
+
+/* Registering a bin is a server round-trip now, so it can fail — usually a
+   sensor ID that's already assigned. */
+.modal-error {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: var(--full-bg);
+  color: var(--full);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 /* ---------------- crew worklist (mobile one-handed view) ---------------- */
@@ -1200,6 +1307,13 @@ button {
   margin-bottom: 18px;
 }
 
+/* Nothing to do vs. nothing connected are different messages — don't paint
+   the second one in the reassuring green of the first. */
+.work-empty-badge--off {
+  background: var(--off-bg);
+  color: var(--off);
+}
+
 .work-empty-title {
   margin: 0 0 6px;
   font-size: 19px;
@@ -1324,9 +1438,6 @@ button {
   }
   .sidebar-foot {
     align-items: center;
-  }
-  .sim-toggle {
-    padding: 8px;
   }
   .topbar {
     padding: 12px 16px;

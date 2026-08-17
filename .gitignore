@@ -2,3 +2,12 @@ node_modules
 dist
 .DS_Store
 *.local
+
+# Secrets — .env holds BINSIGHT_UPLINK_SECRET. .env.example is committed.
+.env
+
+# SQLite database + its WAL/shared-memory sidecars
+data/
+*.db
+*.db-wal
+*.db-shm

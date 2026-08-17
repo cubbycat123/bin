@@ -1,14 +1,26 @@
-// In-memory bin registry for the live backend. This is the real-hardware
-// counterpart to src/simulator.js — same bin shape, same status rules
-// (imported from src/status.js so the two can never disagree), but state
-// changes arrive from actual sensor uplinks instead of a setInterval tick.
+// Persistent bin registry + sensor log.
 //
-// In-memory is fine for a prototype with a handful of bins; swap this file
-// for a real database (SQLite/Postgres) once you need history to survive a
-// server restart.
+// Two tables (see server/db.js for the schema):
+//
+//   bins     — one mutable row per provisioned device, holding current state.
+//              This is what the dashboard renders.
+//   readings — append-only sensor log. Every uplink lands here first and is
+//              never rewritten; the history charts are a query over it.
+//
+// Status derivation is imported from src/status.js, the same module the
+// frontend uses, so the server and the UI can't disagree about what counts as
+// "full" or "offline".
+//
+// Every function here is synchronous — SQLite writes are, so the caller
+// always knows a reading is durable by the time the call returns. That's what
+// makes "persist, then broadcast" in index.js a real guarantee and not a
+// hopeful ordering.
 
+import { db, transaction, nextSequence } from './db.js'
 import { deriveStatus } from '../src/status.js'
 import { OFFLINE_AFTER_MS } from '../src/config.js'
+
+const TYPES = ['Public bin', 'Dumpster', 'Roll-off container']
 
 const CAPACITY_BY_TYPE = {
   'Public bin': 120,
@@ -16,96 +28,296 @@ const CAPACITY_BY_TYPE = {
   'Roll-off container': 3000,
 }
 
-const bins = new Map() // id -> bin
-const byDevice = new Map() // deviceId -> id
-let nextId = 1
+const MAX_HISTORY_POINTS = 5000
 
-function snapshot() {
-  return [...bins.values()]
-    .map((b) => ({ ...b, history: b.history.slice(-500) }))
+/** Error with an HTTP status attached, so routes can translate without guessing. */
+export class StoreError extends Error {
+  constructor(message, status = 400) {
+    super(message)
+    this.name = 'StoreError'
+    this.status = status
+  }
+}
+
+// --------------------------------------------------------------------------
+// row <-> API shape
+// --------------------------------------------------------------------------
+
+// Note: no `history` field. History is large, changes on every uplink, and is
+// only ever looked at one bin at a time — it lives behind
+// GET /api/bins/:id/history instead of being inlined into every snapshot.
+function toBin(row) {
+  const bin = {
+    id: row.id,
+    name: row.name,
+    address: row.address,
+    lat: row.lat,
+    lng: row.lng,
+    type: row.type,
+    capacityLiters: row.capacity_liters,
+    deviceId: row.device_id,
+    network: row.network,
+    fillPercentage: row.fill_percentage,
+    batteryPercentage: row.battery_percentage,
+    lastUpdated: row.last_updated,
+    lastDeviceTime: row.last_device_time ?? null,
+    lastFCnt: row.last_f_cnt ?? null,
+    isOffline: row.is_offline === 1,
+  }
+  bin.status = deriveStatus(bin)
+  return bin
+}
+
+const selectBinById = db.prepare('SELECT * FROM bins WHERE id = ?')
+const selectBinByDevice = db.prepare('SELECT * FROM bins WHERE device_id = ?')
+const selectAllBins = db.prepare('SELECT * FROM bins')
+
+const insertReading = db.prepare(`
+  INSERT INTO readings
+    (bin_id, device_id, f_cnt, fill_percentage, battery_percentage, received_at, device_time, source)
+  VALUES
+    ($binId, $deviceId, $fCnt, $fill, $battery, $receivedAt, $deviceTime, $source)
+  ON CONFLICT(device_id, f_cnt) WHERE f_cnt IS NOT NULL DO NOTHING
+`)
+
+// --------------------------------------------------------------------------
+// reads
+// --------------------------------------------------------------------------
+
+export function getBins() {
+  return selectAllBins
+    .all()
+    .map(toBin)
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
-export function getBins() {
-  return snapshot()
-}
-
-/** Register a bin/device — the equivalent of provisioning a new sensor. */
-export function addBin({ name, address, type, lat, lng, deviceId, network }) {
-  const id = `bin-${nextId++}`
-  const bin = {
-    id,
-    name: name || 'New bin',
-    address: address || '—',
-    lat: Number(lat) || 0,
-    lng: Number(lng) || 0,
-    type: type || 'Public bin',
-    capacityLiters: CAPACITY_BY_TYPE[type] ?? 120,
-    deviceId: deviceId || `SN-${id}`,
-    network: network || 'LoRaWAN',
-    fillPercentage: 0,
-    batteryPercentage: 100,
-    lastUpdated: Date.now(),
-    isOffline: false,
-    history: [],
-  }
-  bin.status = deriveStatus(bin)
-  bins.set(id, bin)
-  byDevice.set(bin.deviceId, id)
-  return { ...bin }
-}
-
-export function removeBin(id) {
-  const bin = bins.get(id)
-  if (bin) byDevice.delete(bin.deviceId)
-  bins.delete(id)
-}
-
-export function markCollected(id) {
-  const bin = bins.get(id)
-  if (!bin) return null
-  const now = Date.now()
-  bin.fillPercentage = 0
-  bin.isOffline = false
-  bin.lastUpdated = now
-  bin.history.push({ timestamp: now, fillPercentage: 0 })
-  bin.status = deriveStatus(bin, now)
-  return { ...bin }
+export function getBin(id) {
+  const row = selectBinById.get(id)
+  return row ? toBin(row) : null
 }
 
 /**
- * Apply one uplink from a device. `deviceId` must already be registered
- * (via addBin) — this mirrors real fleets, where a sensor's serial is
- * provisioned before it's allowed to report. Returns the updated bin, or
- * null if the deviceId isn't known.
+ * Fill-level history for one bin, oldest point first.
+ *
+ * Each point carries both clocks: `timestamp` is what the chart plots (device
+ * time when the sensor reported one, receipt time otherwise) and `receivedAt`
+ * is when this server actually saw it. A reading buffered on the device for
+ * six hours plots at the hour it was taken, not the hour it arrived.
  */
-export function ingestUplink({ deviceId, fillPercentage, batteryPercentage, lat, lng }) {
-  const id = byDevice.get(deviceId)
-  if (!id) return null
-  const bin = bins.get(id)
-  const now = Date.now()
+export function getHistory(id, { days = 30 } = {}) {
+  if (!selectBinById.get(id)) return null
 
-  if (fillPercentage != null) bin.fillPercentage = Math.min(100, Math.max(0, Number(fillPercentage)))
-  if (batteryPercentage != null) bin.batteryPercentage = Math.min(100, Math.max(0, Number(batteryPercentage)))
-  if (lat != null) bin.lat = Number(lat)
-  if (lng != null) bin.lng = Number(lng)
-  bin.isOffline = false
-  bin.lastUpdated = now
-  bin.history.push({ timestamp: now, fillPercentage: bin.fillPercentage })
-  bin.status = deriveStatus(bin, now)
-  return { ...bin }
+  const span = Math.min(Math.max(Number(days) || 30, 1), 3650)
+  const since = Date.now() - span * 24 * 60 * 60 * 1000
+
+  const rows = db
+    .prepare(
+      `SELECT fill_percentage, battery_percentage, received_at, device_time
+         FROM readings
+        WHERE bin_id = $id
+          AND fill_percentage IS NOT NULL
+          AND COALESCE(device_time, received_at) >= $since
+        ORDER BY COALESCE(device_time, received_at) DESC
+        LIMIT $limit`,
+    )
+    // Newest-first + LIMIT, then reversed: an overlong range drops the oldest
+    // points rather than silently truncating the part you're looking at.
+    .all({ id, since, limit: MAX_HISTORY_POINTS })
+
+  return rows.reverse().map((r) => ({
+    timestamp: r.device_time ?? r.received_at,
+    receivedAt: r.received_at,
+    deviceTime: r.device_time ?? null,
+    fillPercentage: r.fill_percentage,
+    batteryPercentage: r.battery_percentage,
+  }))
 }
 
-/** Sweep for sensors that have gone quiet — call this on an interval. */
+// --------------------------------------------------------------------------
+// registry
+// --------------------------------------------------------------------------
+
+function coordinate(value, name, limit) {
+  const n = Number(value)
+  if (!Number.isFinite(n) || Math.abs(n) > limit) {
+    throw new StoreError(`${name} must be a number between -${limit} and ${limit}`)
+  }
+  return n
+}
+
+/** Provision a bin/device. Nothing may report until it exists here. */
+export function addBin(fields = {}) {
+  const type = TYPES.includes(fields.type) ? fields.type : TYPES[0]
+  const name = String(fields.name ?? '').trim() || 'New bin'
+  const address = String(fields.address ?? '').trim() || '—'
+  const lat = coordinate(fields.lat, 'lat', 90)
+  const lng = coordinate(fields.lng, 'lng', 180)
+  const network = String(fields.network ?? '').trim() || 'LoRaWAN'
+  const capacity = Number(fields.capacityLiters) > 0
+    ? Math.round(Number(fields.capacityLiters))
+    : CAPACITY_BY_TYPE[type]
+
+  return transaction(() => {
+    const id = `bin-${nextSequence('bin_id')}`
+    const deviceId = String(fields.deviceId ?? '').trim() || `SN-${id}`
+
+    // Checked rather than caught: the UNIQUE index would reject this too, but
+    // a deliberate lookup gives the operator the actual reason instead of a
+    // driver-specific constraint message.
+    if (selectBinByDevice.get(deviceId)) {
+      throw new StoreError(`device "${deviceId}" is already registered to another bin`, 409)
+    }
+
+    const now = Date.now()
+    db.prepare(
+      `INSERT INTO bins
+         (id, name, address, lat, lng, type, capacity_liters, device_id, network,
+          fill_percentage, battery_percentage, last_updated, is_offline, created_at)
+       VALUES
+         ($id, $name, $address, $lat, $lng, $type, $capacity, $deviceId, $network,
+          0, 100, $now, 0, $now)`,
+    ).run({ id, name, address, lat, lng, type, capacity, deviceId, network, now })
+
+    // No synthetic first reading: the chart stays empty until the device
+    // actually reports, which is the honest thing for a sensor log to show.
+    return toBin(selectBinById.get(id))
+  })
+}
+
+/** De-provision. The FK cascade takes this bin's readings with it. */
+export function removeBin(id) {
+  return db.prepare('DELETE FROM bins WHERE id = ?').run(id).changes > 0
+}
+
+/**
+ * Operator marks a bin as emptied.
+ *
+ * Deliberately does NOT touch last_updated or is_offline: those describe the
+ * *sensor*, and a crew emptying a bin says nothing about whether its radio is
+ * still alive. A dead sensor on a freshly emptied bin keeps reading "offline"
+ * — which is true, and is the whole point of tracking it.
+ */
+export function markCollected(id) {
+  const row = selectBinById.get(id)
+  if (!row) return null
+
+  return transaction(() => {
+    const now = Date.now()
+    insertReading.run({
+      binId: id,
+      deviceId: row.device_id,
+      fCnt: null,
+      fill: 0,
+      battery: row.battery_percentage,
+      receivedAt: now,
+      deviceTime: null,
+      source: 'collection',
+    })
+    db.prepare('UPDATE bins SET fill_percentage = 0 WHERE id = ?').run(id)
+    return toBin(selectBinById.get(id))
+  })
+}
+
+// --------------------------------------------------------------------------
+// ingest
+// --------------------------------------------------------------------------
+
+/**
+ * Persist one uplink. Expects an already-validated reading from
+ * server/ingest.js — this half is only concerned with storage and ordering.
+ *
+ * Returns one of:
+ *   { status: 'unknown-device' }                     device isn't provisioned
+ *   { status: 'duplicate', fCnt }                    already stored, ignored
+ *   { status: 'accepted', bin, gap, stale }          written
+ *
+ * `gap` is how many frame counters were skipped since the last uplink, and
+ * `stale` marks a reading that arrived out of order — it's kept in the log
+ * but doesn't overwrite newer live state.
+ */
+export function ingestUplink(reading) {
+  const { deviceId, fCnt = null } = reading
+  const row = selectBinByDevice.get(deviceId)
+  if (!row) return { status: 'unknown-device' }
+
+  const receivedAt = reading.receivedAt ?? Date.now()
+  const deviceTime = reading.deviceTime ?? null
+  const fill = reading.fillPercentage ?? null
+  const battery = reading.batteryPercentage ?? null
+
+  return transaction(() => {
+    const written = insertReading.run({
+      binId: row.id,
+      deviceId,
+      fCnt,
+      fill,
+      battery,
+      receivedAt,
+      deviceTime,
+      source: 'uplink',
+    })
+
+    // changes === 0 means the (device_id, f_cnt) pair was already stored: a
+    // network-server retry of a webhook we already handled. Not an error —
+    // just nothing left to do.
+    if (written.changes === 0) return { status: 'duplicate', fCnt, bin: toBin(row) }
+
+    const gap =
+      fCnt != null && row.last_f_cnt != null && fCnt > row.last_f_cnt + 1
+        ? fCnt - row.last_f_cnt - 1
+        : 0
+
+    // Out-of-order delivery is normal on a retry queue. The reading belongs in
+    // the log either way, but it must not roll the live fill level backwards.
+    const isNewest =
+      fCnt != null && row.last_f_cnt != null ? fCnt > row.last_f_cnt : receivedAt >= row.last_updated
+
+    if (!isNewest) return { status: 'accepted', stale: true, gap: 0, bin: toBin(row) }
+
+    db.prepare(
+      `UPDATE bins SET
+         fill_percentage    = COALESCE($fill, fill_percentage),
+         battery_percentage = COALESCE($battery, battery_percentage),
+         lat                = COALESCE($lat, lat),
+         lng                = COALESCE($lng, lng),
+         last_updated       = $receivedAt,
+         last_device_time   = COALESCE($deviceTime, last_device_time),
+         last_f_cnt         = CASE WHEN $fCnt IS NULL THEN last_f_cnt
+                                   ELSE MAX(COALESCE(last_f_cnt, -1), $fCnt) END,
+         is_offline         = 0
+       WHERE id = $id`,
+    ).run({
+      id: row.id,
+      fill,
+      battery,
+      lat: reading.lat ?? null,
+      lng: reading.lng ?? null,
+      receivedAt,
+      deviceTime,
+      fCnt,
+    })
+
+    return { status: 'accepted', stale: false, gap, bin: toBin(selectBinById.get(row.id)) }
+  })
+}
+
+/**
+ * Flag sensors that have gone quiet. Returns the bins that just flipped to
+ * offline so the caller can push those — and only those — to open dashboards.
+ */
 export function sweepOffline() {
   const now = Date.now()
-  let changed = false
-  for (const bin of bins.values()) {
-    if (!bin.isOffline && now - bin.lastUpdated > OFFLINE_AFTER_MS) {
-      bin.isOffline = true
-      bin.status = deriveStatus(bin, now)
-      changed = true
-    }
-  }
-  return changed
+  const cutoff = now - OFFLINE_AFTER_MS
+
+  const stale = db
+    .prepare('SELECT * FROM bins WHERE is_offline = 0 AND last_updated < ?')
+    .all(cutoff)
+
+  if (stale.length === 0) return []
+
+  const flag = db.prepare('UPDATE bins SET is_offline = 1 WHERE id = ?')
+  return transaction(() => {
+    for (const row of stale) flag.run(row.id)
+    return stale.map((row) => toBin(selectBinById.get(row.id)))
+  })
 }

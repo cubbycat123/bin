@@ -126,19 +126,6 @@ export const IconAlert = (p) => (
   </svg>
 )
 
-export const IconPause = (p) => (
-  <svg {...base} {...p}>
-    <rect x="6" y="4" width="4" height="16" rx="1" />
-    <rect x="14" y="4" width="4" height="16" rx="1" />
-  </svg>
-)
-
-export const IconPlay = (p) => (
-  <svg {...base} {...p}>
-    <polygon points="6 3 20 12 6 21 6 3" fill="currentColor" stroke="none" />
-  </svg>
-)
-
 /** Battery with a fill level drawn inside, coloured by charge. */
 export const IconBattery = ({ level = 100, ...p }) => {
   const color = level < 20 ? 'var(--full)' : level < 50 ? 'var(--warn)' : 'var(--ok)'

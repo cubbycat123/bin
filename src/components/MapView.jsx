@@ -1,18 +1,23 @@
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 
+// CARTO "positron" — the muted light basemap. The map is a backdrop here:
+// tiles stay low-contrast so the markers are the most visible thing on it.
 const TILE_URL = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
 const TILE_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
 
+// Flat status-coloured chips carrying the reading itself, so a marker is
+// still readable with colour removed. Offline has no reading to show and is
+// drawn hollow with a dash — see .bin-pin in src/index.css.
 function pinIcon(bin, selected) {
   return L.divIcon({
     className: 'bin-pin-anchor',
     html: `<div class="bin-pin bin-pin--${bin.status}${selected ? ' bin-pin--selected' : ''}">${
-      bin.status === 'offline' ? '?' : `${Math.round(bin.fillPercentage)}%`
+      bin.status === 'offline' ? 'n/a' : `${Math.round(bin.fillPercentage)}%`
     }</div>`,
-    iconSize: [40, 40],
-    iconAnchor: [20, 20],
+    iconSize: [38, 20],
+    iconAnchor: [19, 10],
   })
 }
 

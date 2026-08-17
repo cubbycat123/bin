@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   AreaChart,
   Area,
@@ -13,7 +13,7 @@ import { StatusPill } from './bits'
 import { IconX, IconCheck, IconDownload, IconTrash, IconBattery, IconWifi, IconWifiOff } from '../icons'
 import { FULL_THRESHOLD } from '../config'
 import { dataSource } from '../dataSource'
-import { timeAgo, formatDateShort, formatDateTime, downloadCsv, cx } from '../utils'
+import { timeAgo, formatDateShort, formatDateTime, downloadCsv, cx, cssVar, statusColor } from '../utils'
 
 /** Count collection events in the visible history (a sharp fill-level drop). */
 function countCollections(points) {
@@ -52,6 +52,20 @@ export default function BinDetail({ bin, onClose, onCollect, onRemove }) {
 
   const points = history ?? []
   const data = points.map((p) => ({ t: p.timestamp, fill: p.fillPercentage }))
+
+  // Recharts wants literal colours, so the chart pulls them from the same
+  // custom properties as the rest of the UI rather than carrying its own.
+  const chart = useMemo(
+    () => ({
+      grid: cssVar('--grey-100'),
+      axis: cssVar('--faint'),
+      border: cssVar('--line-strong'),
+      surface: cssVar('--surface'),
+      full: cssVar('--full'),
+      series: statusColor(bin.status),
+    }),
+    [bin.status],
+  )
 
   const exportCsv = () => {
     downloadCsv(
@@ -135,51 +149,66 @@ export default function BinDetail({ bin, onClose, onCollect, onRemove }) {
                 reports.
               </p>
             ) : (
-              <ResponsiveContainer width="100%" height={210}>
-                <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -14 }}>
-                  <defs>
-                    <linearGradient id="fillGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#0d9488" stopOpacity={0.35} />
-                      <stop offset="100%" stopColor="#0d9488" stopOpacity={0.03} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e9e7" />
+              <ResponsiveContainer width="100%" height={190}>
+                <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
+                  {/* No gradient fill, no dots, no shadow — just the trace.
+                      Its colour is this bin's status colour, so a full bin's
+                      line is the same red as its badge. */}
+                  <CartesianGrid vertical={false} stroke={chart.grid} strokeWidth={1} />
                   <XAxis
                     dataKey="t"
                     type="number"
                     scale="time"
                     domain={['dataMin', 'dataMax']}
                     tickFormatter={formatDateShort}
-                    tick={{ fontSize: 11, fill: '#5b7280' }}
+                    tick={{ fontSize: 11, fill: chart.axis }}
                     minTickGap={42}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     domain={[0, 100]}
+                    ticks={[0, 25, 50, 75, 100]}
                     tickFormatter={(v) => `${v}%`}
-                    tick={{ fontSize: 11, fill: '#5b7280' }}
+                    tick={{ fontSize: 11, fill: chart.axis }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <Tooltip
                     labelFormatter={formatDateTime}
                     formatter={(v) => [`${v}%`, 'Fill level']}
-                    contentStyle={{ borderRadius: 10, border: '1px solid #e2e9e7', fontSize: 12 }}
+                    cursor={{ stroke: chart.axis, strokeWidth: 1 }}
+                    contentStyle={{
+                      borderRadius: 4,
+                      border: `1px solid ${chart.border}`,
+                      background: chart.surface,
+                      boxShadow: 'none',
+                      fontSize: 12,
+                      padding: '6px 8px',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                    labelStyle={{ color: chart.axis, marginBottom: 2 }}
                   />
                   <ReferenceLine
                     y={FULL_THRESHOLD}
-                    stroke="#dc2626"
-                    strokeDasharray="4 4"
-                    label={{ value: 'Full', fill: '#dc2626', fontSize: 10, position: 'insideTopRight' }}
+                    stroke={chart.full}
+                    strokeDasharray="3 3"
+                    strokeWidth={1}
+                    label={{
+                      value: `Full ${FULL_THRESHOLD}%`,
+                      fill: chart.full,
+                      fontSize: 10,
+                      position: 'insideTopRight',
+                    }}
                   />
                   <Area
                     type="monotone"
                     dataKey="fill"
-                    stroke="#0d9488"
-                    strokeWidth={2}
-                    fill="url(#fillGrad)"
+                    stroke={chart.series}
+                    strokeWidth={1.75}
+                    fill="none"
                     dot={false}
+                    activeDot={{ r: 3, strokeWidth: 0, fill: chart.series }}
                     isAnimationActive={false}
                   />
                 </AreaChart>

@@ -20,6 +20,7 @@
 import './env.js' // must be first — later imports read process.env at load time
 
 import express from 'express'
+import cors from 'cors'
 import fs from 'node:fs'
 import { createServer } from 'node:http'
 import { WebSocketServer } from 'ws'
@@ -38,7 +39,29 @@ const OFFLINE_SWEEP_MS = 60 * 1000
 // Refuses to boot if BINSIGHT_UPLINK_SECRET is missing — see server/auth.js.
 requireUplinkSecret()
 
+// Origins allowed to call the API *from a browser*. Doesn't affect
+// server-to-server calls — a LoRaWAN network server's webhook never sends an
+// Origin header, so CORS never applies to it; this is specifically about
+// stopping some other website's JS from making credentialed requests against
+// this API using a logged-in operator's browser session (see server/session.js,
+// added alongside CORS in a later commit). No Origin header at all (curl, a
+// webhook, direct navigation) is always allowed through — only cross-origin
+// *browser* fetches carry one.
+const ALLOWED_ORIGINS = (process.env.BINSIGHT_ALLOWED_ORIGINS || 'http://localhost:5173,http://localhost:8787')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean)
+
 const app = express()
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || ALLOWED_ORIGINS.includes(origin)) return callback(null, true)
+      callback(new Error(`origin "${origin}" is not allowed`))
+    },
+    credentials: true,
+  }),
+)
 // Uplinks are a few hundred bytes; a cap keeps an open webhook endpoint from
 // being handed a 10 MB body to parse.
 app.use(express.json({ limit: '64kb' }))
@@ -166,6 +189,7 @@ app.use((req, res, next) => {
 app.use((err, req, res, next) => {
   if (err.name === 'StoreError') return res.status(err.status).json({ error: err.message })
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid JSON body' })
+  if (err.message?.startsWith('origin ')) return res.status(403).json({ error: err.message })
   console.error('[server] unhandled error:', err)
   res.status(500).json({ error: 'internal error' })
 })

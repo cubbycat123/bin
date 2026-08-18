@@ -21,6 +21,7 @@ import './env.js' // must be first — later imports read process.env at load ti
 
 import express from 'express'
 import cors from 'cors'
+import rateLimit from 'express-rate-limit'
 import fs from 'node:fs'
 import { createServer } from 'node:http'
 import { WebSocketServer } from 'ws'
@@ -65,6 +66,14 @@ app.use(
 // Uplinks are a few hundred bytes; a cap keeps an open webhook endpoint from
 // being handed a 10 MB body to parse.
 app.use(express.json({ limit: '64kb' }))
+
+// General API limit, plus a tighter one on /api/uplink below. A real sensor
+// posts once per 30 minutes (see README), so 30/min per IP leaves generous
+// headroom for retries and a whole gateway's worth of devices sharing one
+// public IP, while still bounding a runaway/malicious client.
+const apiLimiter = rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false })
+const uplinkLimiter = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false })
+app.use('/api', apiLimiter)
 
 const httpServer = createServer(app)
 const wss = new WebSocketServer({ server: httpServer, path: '/ws' })
@@ -137,7 +146,7 @@ app.post('/api/bins/:id/collect', (req, res) => {
 // The endpoint every sensor reading ultimately lands on, whether it comes from
 // a real LoRaWAN network server's webhook or a manual test uplink.
 // Body: { deviceId, fillPercentage?, batteryPercentage?, lat?, lng?, fCnt?, deviceTime? }
-app.post('/api/uplink', requireUplinkAuth, (req, res) => {
+app.post('/api/uplink', uplinkLimiter, requireUplinkAuth, (req, res) => {
   const result = receiveUplink(req.body ?? {}, { source: 'http' })
 
   switch (result.status) {

@@ -332,6 +332,89 @@ site is shown to anyone outside this repo.**
 `npm install` in `ad-website/` reports 2 vulnerabilities, both in the same
 Vite/esbuild dev-tooling chain as the root project, not introduced tonight.
 
+### Task 3 addendum — design/animation rework after direct review
+
+The founder looked at the built site directly (not just this file) and
+called out real problems: the hero read as the single most generic
+AI-generated SaaS layout (logo-left/nav-center/CTA-right, text-left/card-
+right split), the fill-gauge was a plain progress bar rather than something
+that looked like an instrument, scroll animation wasn't visibly registering,
+the page felt sparse with no texture/depth, and the animation budget was too
+conservative given the brief's own instruction to use GSAP's full toolkit
+(ScrollTrigger, SplitText, Flip) rather than two minimal moments. All fair —
+recorded here rather than quietly rewritten over, since the first pass was
+committed and described as done.
+
+**What was actually wrong, found by testing rather than assuming:**
+- The reduced-motion question was checked directly rather than guessed at:
+  Playwright's default (non-reduced-motion) context fires ScrollTrigger
+  correctly with zero errors, so the code path itself was sound. The most
+  likely explanation for what was seen is a reduced-motion OS/browser
+  setting — the site's scroll-reveal system correctly (per WCAG) skips
+  animation for that preference and just shows content, which looks
+  identical to "no scroll animation happening." Hardened regardless: all
+  initialization now waits on `document.fonts.ready`, which also fixes a
+  real gap — ScrollTrigger caches trigger positions at creation time, and
+  async web-font loading shifts every heading's height afterward, which
+  shifts every section below it.
+- A genuine bug, found by inspecting actual computed positions rather than
+  eyeballing a screenshot: the sonar-ping rings (meant to pulse from the
+  sensor icon) were rendering at wildly wrong coordinates, sometimes
+  entirely off-screen — GSAP's default SVG transform-origin handling
+  doesn't resolve a CSS `transform-origin: center` correctly for an SVG
+  shape with no explicit `cx`/`cy` inside a group using an SVG `transform`
+  attribute. Fixed with GSAP's `svgOrigin` (built for exactly this) and
+  explicit `cx`/`cy` on each ring. This was very likely also the "stray
+  orange dot" visible floating in an unrelated part of the page in the
+  first build.
+
+**What was rebuilt, not just decorated:**
+- The hero's two-column grid (the actual thing making it read as templated)
+  is gone. The instrument now bleeds past the text column toward the
+  viewport edge as a large asymmetric background presence instead of
+  sitting in a boxed card matched to the text column's height.
+- The instrument itself changed shape, not just detail level: the original
+  wide/short trapezoid read as a drinking cup. Narrower and taller (closer
+  to a graduated cylinder) reads as a measuring instrument instead — closer
+  to what it's actually supposed to depict. Tick marks moved to one
+  consistent column instead of following the taper, sharp corners instead
+  of rounded, a real digital-readout-style panel overlapping the vessel
+  instead of stacked neatly beneath it.
+- A visible background texture (blueprint-style grid, parallax-scrolled)
+  replaced the first pass's texture, which technically existed but was
+  effectively invisible at 5% opacity.
+- Dead space in the hero was filled with something useful, not padding: a
+  compact spec row restating facts already established elsewhere on the
+  page (report interval, radio type, install method) in the datasheet
+  visual language already established — no new claims, just denser
+  presentation of existing ones.
+- Motion, substantially expanded: `SplitText` line-masked reveals on every
+  headline (hero and per-section, layered on top of the simpler body-copy
+  fade so headlines read as more considered than surrounding text); a real
+  `Flip`-animated interaction on the competitor comparison cards (clicking
+  one expands it via an actual grid reflow, not a decorative toggle);
+  Motion-driven spring physics on buttons and a mouse-tracking tilt on
+  cards (real interruptible spring interpolation, not CSS transitions);
+  scroll-scrubbed connecting-line fill through the "how it works" steps;
+  count-up animations on every dollar figure and the Bigbelly comparison
+  stat; continuous (not one-shot) sonar-ping animation on the sensor icon,
+  paused off-screen as a cheap performance measure.
+- The pilot form — functionally unchanged, still a real `mailto:` handoff,
+  no backend — got the same technical-panel treatment (corner brackets,
+  border, elevation) as the rest of the system; it was the plainest section
+  on the page despite being the actual conversion point.
+
+**Verified by actually looking, not just checking for exceptions**: every
+change in this pass was screenshotted with Playwright and reviewed as
+images — hero, each section, the Flip interaction after clicking, button
+hover state, card tilt, a 390px mobile viewport, and the reduced-motion
+path — across three build-screenshot-look-critique-fix cycles on the hero
+specifically (the sonar bug, then the cup-shaped vessel, then the dead-space
+fill), plus one broader pass across every other section. Console/page-error
+listeners were attached *before* navigation each time — a mistake in an
+earlier verification pass (attaching them after) is exactly how the sonar
+bug's symptom went unnoticed initially.
+
 ---
 
 ## Task 4 — Research (done, including the "if time remains" item)

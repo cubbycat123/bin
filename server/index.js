@@ -30,6 +30,14 @@ import { fileURLToPath } from 'node:url'
 import * as store from './store.js'
 import { receiveUplink } from './ingest.js'
 import { requireUplinkAuth, requireUplinkSecret } from './auth.js'
+import {
+  requireDashboardAuth,
+  requireDashboardSecret,
+  verifyWsClient,
+  login,
+  SESSION_COOKIE,
+  SESSION_TTL_MS,
+} from './session.js'
 import { DB_PATH } from './db.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -37,17 +45,18 @@ const DIST_DIR = path.join(__dirname, '..', 'dist')
 const PORT = process.env.PORT || 8787
 const OFFLINE_SWEEP_MS = 60 * 1000
 
-// Refuses to boot if BINSIGHT_UPLINK_SECRET is missing — see server/auth.js.
+// Refuses to boot if BINSIGHT_UPLINK_SECRET or BINSIGHT_DASHBOARD_SECRET is
+// missing — see server/auth.js and server/session.js.
 requireUplinkSecret()
+requireDashboardSecret()
 
 // Origins allowed to call the API *from a browser*. Doesn't affect
 // server-to-server calls — a LoRaWAN network server's webhook never sends an
 // Origin header, so CORS never applies to it; this is specifically about
 // stopping some other website's JS from making credentialed requests against
-// this API using a logged-in operator's browser session (see server/session.js,
-// added alongside CORS in a later commit). No Origin header at all (curl, a
-// webhook, direct navigation) is always allowed through — only cross-origin
-// *browser* fetches carry one.
+// this API using a logged-in operator's browser session (see server/session.js).
+// No Origin header at all (curl, a webhook, direct navigation) is always
+// allowed through — only cross-origin *browser* fetches carry one.
 const ALLOWED_ORIGINS = (process.env.BINSIGHT_ALLOWED_ORIGINS || 'http://localhost:5173,http://localhost:8787')
   .split(',')
   .map((s) => s.trim())
@@ -76,7 +85,11 @@ const uplinkLimiter = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeader
 app.use('/api', apiLimiter)
 
 const httpServer = createServer(app)
-const wss = new WebSocketServer({ server: httpServer, path: '/ws' })
+// verifyClient runs before the WebSocket handshake completes, so an
+// unauthenticated caller never gets a socket at all — not "connected then
+// immediately closed", genuinely rejected at the HTTP-upgrade layer, same
+// as any other dashboard route.
+const wss = new WebSocketServer({ server: httpServer, path: '/ws', verifyClient: verifyWsClient })
 
 // --- WebSocket push ---------------------------------------------------
 //
@@ -104,23 +117,65 @@ wss.on('connection', (socket) => {
   socket.send(JSON.stringify({ type: 'bins', bins: store.getBins() }))
 })
 
-// --- REST API ---------------------------------------------------------
+// --- dashboard login ----------------------------------------------------
+// See server/session.js for the design (shared password, signed cookie, no
+// user table). Deliberately not behind requireDashboardAuth.
 
-app.get('/api/bins', (req, res) => {
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'too many login attempts — wait a few minutes and try again' },
+})
+
+app.post('/api/login', loginLimiter, (req, res) => {
+  const token = login(req.body?.password)
+  if (!token) return res.status(401).json({ error: 'wrong password' })
+
+  res.cookie(SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: 'strict',
+    // Only marks the cookie Secure when this request itself arrived over
+    // HTTPS. If this ever runs behind a reverse proxy that terminates TLS,
+    // `app.set('trust proxy', ...)` needs to be configured (to a specific
+    // hop count, not `true` — see the Known gaps note in README) before this
+    // reflects reality; deliberately not guessing at that config for an
+    // infrastructure topology that doesn't exist yet.
+    secure: req.protocol === 'https',
+    maxAge: SESSION_TTL_MS,
+    path: '/',
+  })
+  res.json({ status: 'ok' })
+})
+
+app.post('/api/logout', (req, res) => {
+  res.clearCookie(SESSION_COOKIE, { path: '/' })
+  res.json({ status: 'ok' })
+})
+
+// --- REST API ---------------------------------------------------------
+//
+// Everything below reads or changes live bin data, so all of it sits behind
+// requireDashboardAuth — including the GETs. Leaving reads open would make
+// the WebSocket auth above pointless: anyone blocked from /ws could just
+// poll GET /api/bins instead and get the same live data.
+
+app.get('/api/bins', requireDashboardAuth, (req, res) => {
   res.json(store.getBins())
 })
 
 // History is its own endpoint rather than a field on every bin: it's the
 // largest thing we hold, it grows forever, and exactly one bin's worth is
 // ever on screen at a time.
-app.get('/api/bins/:id/history', (req, res) => {
+app.get('/api/bins/:id/history', requireDashboardAuth, (req, res) => {
   const points = store.getHistory(req.params.id, { days: req.query.days })
   if (points === null) return res.status(404).json({ error: 'unknown bin id' })
   res.json(points)
 })
 
 // Device provisioning: register a bin/sensor before it's allowed to report.
-app.post('/api/bins', (req, res, next) => {
+app.post('/api/bins', requireDashboardAuth, (req, res, next) => {
   try {
     const bin = store.addBin(req.body ?? {})
     broadcastBin(bin)
@@ -130,13 +185,13 @@ app.post('/api/bins', (req, res, next) => {
   }
 })
 
-app.delete('/api/bins/:id', (req, res) => {
+app.delete('/api/bins/:id', requireDashboardAuth, (req, res) => {
   const removed = store.removeBin(req.params.id)
   if (removed) broadcast({ type: 'bin-removed', id: req.params.id })
   res.status(204).end()
 })
 
-app.post('/api/bins/:id/collect', (req, res) => {
+app.post('/api/bins/:id/collect', requireDashboardAuth, (req, res) => {
   const bin = store.markCollected(req.params.id)
   if (!bin) return res.status(404).json({ error: 'unknown bin id' })
   broadcastBin(bin)

@@ -809,6 +809,27 @@ button {
   color: var(--faint);
 }
 
+/* ---------------- login ---------------- */
+/* Full-viewport gate — rendered instead of the app/sidebar, not inside
+   .main, so it needs its own centering rather than .fleet-empty's
+   sidebar-relative margin. */
+
+.login-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-4);
+}
+
+.login-card {
+  margin: 0;
+  width: 100%;
+}
+
+.login-form {
+  padding: var(--sp-4) 0 0;
+}
+
 /* ---------------- map ---------------- */
 
 .map-wrap {

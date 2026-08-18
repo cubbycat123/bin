@@ -36,6 +36,11 @@ let started = false
 // Once the socket has spoken, it's the authority: a slower initial fetch must
 // not overwrite a delta that already arrived.
 let socketHasSpoken = false
+// Set once a request comes back 401. The backend now requires a login (see
+// server/session.js) — while this is true the WebSocket reconnect loop backs
+// off to a slow poll instead of retrying every couple of seconds, since it's
+// going to keep failing the same way until someone logs in.
+let unauthorized = false
 
 const byName = (a, b) => a.name.localeCompare(b.name)
 
@@ -80,9 +85,15 @@ function connect() {
   }
 
   socket.onclose = () => {
-    setStatus({ connection: 'offline' })
+    // A missing/expired session cookie fails the handshake itself — the
+    // browser's WebSocket API has no way to expose *why* an upgrade failed,
+    // it just looks like a closed connection, identical to the backend being
+    // down. loadInitial()'s plain fetch() is what actually detects "not
+    // logged in" via a real 401 response; this only avoids hammering a
+    // socket that's going to keep failing the same way once that's known.
+    if (!unauthorized) setStatus({ connection: 'offline' })
     clearTimeout(reconnectTimer)
-    reconnectTimer = setTimeout(connect, reconnectDelay)
+    reconnectTimer = setTimeout(connect, unauthorized ? 15000 : reconnectDelay)
     reconnectDelay = Math.min(reconnectDelay * 2, 15000)
   }
 
@@ -92,6 +103,11 @@ function connect() {
 async function loadInitial() {
   try {
     const res = await fetch('/api/bins')
+    if (res.status === 401) {
+      unauthorized = true
+      setStatus({ connection: 'unauthorized', loaded: true })
+      return
+    }
     if (!res.ok) throw new Error(res.status)
     const initial = await res.json()
     // The socket's snapshot covers this; only paint from the fetch if it won
@@ -118,6 +134,13 @@ function ensureConnected() {
 
 async function request(url, options) {
   const res = await fetch(url, options)
+  // A session can expire mid-use (12h TTL, or the server restarted — see
+  // server/session.js). Flip to the login gate rather than surfacing this as
+  // just another failed request.
+  if (res.status === 401) {
+    unauthorized = true
+    setStatus({ connection: 'unauthorized' })
+  }
   if (!res.ok) {
     const detail = await res
       .json()
@@ -175,5 +198,32 @@ export const sensorApi = {
 
   markCollected(id) {
     return postJson(`/api/bins/${encodeURIComponent(id)}/collect`, {})
+  },
+
+  /** Try the shared dashboard password. Returns true on success. */
+  async login(password) {
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    })
+    if (!res.ok) return false
+
+    unauthorized = false
+    reconnectDelay = 1000
+    clearTimeout(reconnectTimer)
+    setStatus({ connection: 'connecting' })
+    connect()
+    loadInitial()
+    return true
+  },
+
+  async logout() {
+    await fetch('/api/logout', { method: 'POST' }).catch(() => {})
+    unauthorized = true
+    bins = []
+    notify()
+    setStatus({ connection: 'unauthorized', loaded: false })
+    socket?.close()
   },
 }

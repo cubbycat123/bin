@@ -4,6 +4,8 @@ import 'leaflet/dist/leaflet.css'
 import './index.css'
 import App from './App'
 import Worklist from './components/Worklist'
+import Login from './components/Login'
+import { dataSource } from './dataSource'
 
 // Tiny client-side router: '/worklist' (or '#/worklist') is the crew view,
 // everything else is the dashboard. pushState navigation keeps the page —
@@ -17,6 +19,10 @@ function getRoute() {
 
 function Root() {
   const [route, setRoute] = useState(getRoute)
+  // Gates both views behind the dashboard login (see src/components/Login.jsx
+  // and server/session.js) rather than each of App/Worklist checking this
+  // itself — one auth boundary above the router, not two copies of it.
+  const [status, setStatus] = useState(() => dataSource.getStatus())
 
   useEffect(() => {
     const onNav = () => setRoute(getRoute())
@@ -28,10 +34,14 @@ function Root() {
     }
   }, [])
 
+  useEffect(() => dataSource.subscribeStatus(setStatus), [])
+
   const navigate = (path) => {
     window.history.pushState({}, '', path)
     setRoute(getRoute())
   }
+
+  if (status.connection === 'unauthorized') return <Login />
 
   return route === 'worklist' ? (
     <Worklist onBack={() => navigate('/')} />

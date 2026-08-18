@@ -206,3 +206,130 @@ the founder's call to make, not mine to guess at.
 Sources: [The Things Stack webhooks](https://www.thethingsindustries.com/docs/integrations/webhooks/), [The Things Stack data formats](https://www.thethingsindustries.com/docs/integrations/data-formats/)
 
 ---
+
+## Task 3 — Marketing site, `ad-website/` (done)
+
+Fully independent project: its own `package.json` ("binsense-site"), its own
+`vite.config.js`, its own `node_modules`/`dist` (already covered by the root
+`.gitignore`'s unanchored `node_modules`/`dist` patterns — verified nothing
+from either got staged). Vanilla HTML/CSS/JS + GSAP, not React — a single
+static page doesn't need a component framework, and this keeps "fully
+independent" true trivially rather than by convention.
+
+**Content — every claim traced to a source fact in the brief**, nothing
+invented: the problem/solution framing, the $100 + $10/mo pricing, the
+Bigbelly/Sensoneo/Enevo positioning, and the stage section (two Grade 11
+co-founders, Mississauga, real working prototype, no paid customers yet,
+free 30-day pilots for Canadian universities/malls/venues/hospitals) are all
+lifted directly from the brief's source-facts list, not embellished. No
+Schiphol reference anywhere. No fake testimonials, customer counts, or
+"X sensors deployed" — the one data-shaped visual (the hero fill gauge) has
+an explicit on-page caption stating it's illustrative, not live data.
+
+**Design**, following the `frontend-design` skill's brainstorm-then-critique
+process (both skills loaded and read before writing any code, per the
+brief): rejected the three generic AI-default looks (warm-cream+serif,
+dark+neon, broadsheet-newspaper) in favor of a "technical datasheet"
+identity grounded in what this company actually has to sell — precise
+numbers, not vibes, since it can't show traction yet. Space Grotesk
+(headlines) + Inter (body) + JetBrains Mono (pricing figures, spec labels,
+eyebrows) — three roles doing three different jobs, not decoration. Palette:
+ink #17181C / paper #F6F5F1 / a burnt-orange signal color / steel gray —
+see the accessibility fix below for why the exact hex values changed from
+the first pass. Signature element: an abstracted fill-gauge in the hero that
+animates from empty to past-threshold, illustrating the actual sensing
+mechanism (a reading rising, a threshold that would trigger a pickup) —
+deliberately not a literal bin illustration (no real product photography
+exists to reference) and deliberately not a fake live counter.
+
+**Motion**, per `animation-reference/gsap-motion-reference.md` (read before
+writing any animation code, as instructed) and the `emil-design-eng` skill:
+GSAP + ScrollTrigger, `gsap.matchMedia()` gating everything behind
+`prefers-reduced-motion` (animations are never created for a reduced-motion
+visitor, not created-then-skipped). Two signature moments, not motion
+everywhere: (1) hero entrance — staggered fade/rise (~90ms stagger,
+power3.out) plus the fill-gauge sequence (rises to a neutral-colored 65%,
+then crosses into signal-orange at the threshold, ending settled at 78% —
+one clear "this just became actionable" moment); (2) scroll-triggered
+section reveals, once each, `power`-family easing, ~500ms, staggered ~70ms
+within grouped cards. Buttons get `scale(0.97)` on `:active`. Reduced-motion
+visitors get the real settled end-state instantly, not a frozen starting
+frame — content is never hidden waiting on motion that won't run.
+
+**Two real bugs found and fixed via actual browser testing** (Playwright +
+Chromium, driving the real `npm run build` output, not just eyeballing the
+source):
+1. A temporal-dead-zone `ReferenceError` in the minified production build —
+   `THRESHOLD_PCT`/`END_PCT`/`START_PCT` were `const`-declared *after* the
+   `gsap.matchMedia()` calls that reference them, but those calls run their
+   callback synchronously for an already-matching media query, before the
+   later `const` line had executed. Invisible in dev (Vite's unminified
+   dev-server ordering happened to mask it), broke immediately in the actual
+   production build. Moved the constants above the matchMedia calls.
+2. A GSAP timeline sequencing bug — used `'<'`/`'<0.1'` position parameters
+   intending "right after the previous tween ends," but `'<'` actually means
+   "at the same start time as the previous tween." Two tweens ended up
+   fighting over the same property (`proxy.pct`) simultaneously, and the
+   gauge settled at the threshold value (65%) instead of the intended
+   endpoint (78%). Fixed with an explicit `addLabel('threshold')` instead of
+   relative offsets — found by literally reading the gauge's resting value
+   after the animation settled, not by inspecting the code a second time.
+
+**Accessibility issue found and fixed, not just assumed correct**: computed
+real WCAG contrast ratios for every text/background color pair before
+calling the palette final (`rams` is explicitly named in the brief for this
+task, but its actual job — reviewing what's already built — fit better as a
+post-build check than a pre-build one, so I ran the check directly rather
+than invoking it as a planning step). Two of the four palette colors failed
+outright: the signal-orange at `#FF6B35` was 2.60:1 on the paper background
+(needs 4.5:1 for text, 3:1 even for non-text UI elements) — used for every
+eyebrow label, the step numbers, and the button's hover-state text. Steel
+gray `#767B87` was 3.89:1 (needs 4.5:1) — used for captions, prices, nav
+links. Fixed by keeping the vibrant `--signal` (#FF6B35) for large fills/
+backgrounds only (the gauge fill, the button's hover background, a
+decorative dot) and adding a darkened `--signal-text` (#C44016, 4.7:1 on
+paper) for every actual text/outline/focus-ring use; darkened `--steel`
+itself to `#5F6472` (5.4:1) since every one of its uses was text. Also
+fixed the button hover state's text color (was staying paper-on-white at
+2.6:1 against the new orange background; switched to ink-on-orange at
+6.3:1). Rebuilt and re-verified all four fixes visually and by re-computing
+every ratio — nothing shipped on "looks fine."
+
+**Verified beyond a visual check**: production build succeeds cleanly: no
+console errors, no page errors (confirmed with error listeners attached
+*before* navigation, not after — an earlier pass of this same check missed
+the TDZ bug above because the listener was attached too late). Simulated a
+real incremental scroll (not just a `fullPage` screenshot, which resizes
+the viewport in one shot and never fires the scroll events `ScrollTrigger`
+needs — confirmed this by checking the DOM directly: 0 elements still
+carrying the hidden class after a real scroll-through, all sections with
+correct non-zero heights and `opacity: 1`) to confirm every section
+actually reveals for a real visitor. Checked reduced-motion behavior
+separately (content visible immediately, gauge shows its settled end state,
+no animation runs). Checked mobile viewport (390px) — layout stacks
+correctly, nav collapses to logo + CTA only (no hamburger menu built; the
+whole page is one scroll, nothing is unreachable, judged not worth the
+added scope tonight). Verified the pilot form's `mailto:` construction
+directly — correct recipient, subject, and body with real field values,
+properly URL-encoded.
+
+**Flagged, not guessed**: the pilot form needs a real inbox before this
+site goes anywhere near production. There's no company contact email
+anywhere in this repo (checked README, `.gitignore`, `.env.example`,
+`package.json`, git log) — the only email on file is the repo owner's
+personal Gmail from their git commit author field, which isn't something
+I'll publish on a public page without being asked to. Using it, or
+inventing a plausible-looking company address, would both be a form of
+fabrication the brief explicitly rules out. The form currently points at
+`pilot@binsense.example` — the `.example` TLD is reserved by RFC 2606 and
+guaranteed to never resolve, so this is unambiguously a placeholder, not a
+real-looking fake. It's marked with an HTML comment directly above the form
+in `ad-website/index.html` and in a comment in `main.js`. **Founder: swap
+`PILOT_INBOX` in `ad-website/src/main.js` for a real address before this
+site is shown to anyone outside this repo.**
+
+**Pre-existing, unrelated, left alone**: same class of issue as Task 1 —
+`npm install` in `ad-website/` reports 2 vulnerabilities, both in the same
+Vite/esbuild dev-tooling chain as the root project, not introduced tonight.
+
+---

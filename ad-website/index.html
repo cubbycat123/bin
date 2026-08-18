@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BinSense — LoRaWAN fill sensors for facility waste bins</title>
+  <meta name="description" content="A battery-powered ultrasonic sensor that mounts inside any bin, reports fill level over LoRaWAN every 30 minutes, and ranks pickups by urgency. $100/sensor, $10/month. Free 30-day pilots for Canadian universities, malls, venues, and hospitals." />
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="nav" data-reveal>
+    <a class="nav-mark" href="#top">
+      <span class="nav-mark-glyph" aria-hidden="true"></span>
+      BinSense
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#problem">Problem</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#pilot">Pilot</a>
+    </nav>
+    <a class="btn btn-primary nav-cta" href="#pilot">Request a pilot</a>
+  </header>
+
+  <main id="main">
+
+    <!-- ============================= HERO ============================= -->
+    <section class="hero" id="top">
+      <div class="hero-copy">
+        <p class="eyebrow" data-hero>LoRaWAN fill sensors</p>
+        <h1 data-hero>Stop emptying bins<br>that aren't full.</h1>
+        <p class="hero-lead" data-hero>
+          A sensor that mounts inside any bin, reports its fill level over
+          LoRaWAN every 30 minutes, and feeds a dashboard that ranks pickups
+          by urgency — so your crew empties the bins that actually need it.
+        </p>
+        <div class="hero-actions" data-hero>
+          <a class="btn btn-primary" href="#pilot">Request a free 30-day pilot →</a>
+          <p class="hero-price">$100<span>/sensor, once</span> · $10<span>/sensor, per month</span></p>
+        </div>
+      </div>
+
+      <div class="hero-visual" data-hero aria-hidden="true">
+        <div class="gauge">
+          <div class="gauge-frame">
+            <div class="gauge-threshold"></div>
+            <div class="gauge-fill" id="gaugeFill"></div>
+          </div>
+          <div class="gauge-readout">
+            <span class="gauge-label">FILL</span>
+            <span class="gauge-value" id="gaugeValue">04%</span>
+          </div>
+        </div>
+        <p class="gauge-caption">Illustrative — one sensor's reading over a collection cycle, not live data.</p>
+      </div>
+    </section>
+
+    <!-- ============================= PROBLEM ============================= -->
+    <section class="section" id="problem" data-reveal>
+      <p class="eyebrow">The problem</p>
+      <h2>Fixed schedules don't know how full a bin is.</h2>
+      <p class="section-lead">
+        Cleaning crews at malls, universities, and venues empty every can on
+        the same schedule, whether it's overflowing or barely used. That
+        means wasted labor on bins that didn't need a pickup — and overflow
+        on the ones that did.
+      </p>
+
+      <div class="compare" data-reveal-group>
+        <div class="compare-card" data-reveal-item>
+          <p class="compare-kicker mono">TODAY</p>
+          <p class="compare-title">Scheduled rounds</p>
+          <p class="compare-body">Every bin gets a pickup on the same clock — full or empty, it doesn't matter.</p>
+        </div>
+        <div class="compare-card compare-card--accent" data-reveal-item>
+          <p class="compare-kicker mono">WITH BINSENSE</p>
+          <p class="compare-title">Fill-driven routing</p>
+          <p class="compare-body">Your crew sees actual fill level, ranked worst-first, and skips the bins that don't need them yet.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================= HOW IT WORKS ============================= -->
+    <section class="section" id="how-it-works" data-reveal>
+      <p class="eyebrow">How it works</p>
+      <h2>One sensor. Three steps.</h2>
+
+      <ol class="steps" data-reveal-group>
+        <li class="step" data-reveal-item>
+          <span class="step-num mono">01</span>
+          <p class="step-title">Mounts inside any bin</p>
+          <p class="step-body">Battery-powered ultrasonic sensor. No rewiring, no new bin to buy — it goes inside the one you already have.</p>
+        </li>
+        <li class="step" data-reveal-item>
+          <span class="step-num mono">02</span>
+          <p class="step-title">Reports every 30 minutes</p>
+          <p class="step-body">Sends its fill level over LoRaWAN — long-range, low-power radio. No WiFi, no cellular plan, no gateway wiring near the bin.</p>
+        </li>
+        <li class="step" data-reveal-item>
+          <span class="step-num mono">03</span>
+          <p class="step-title">Dashboard ranks by urgency</p>
+          <p class="step-body">Your crew opens one list, worst bin first — not a fixed route that treats every can the same.</p>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ============================= DIFFERENTIATION ============================= -->
+    <section class="section" id="compare-competitors" data-reveal>
+      <p class="eyebrow">Why not—</p>
+      <h2>Built for a facility, not a city.</h2>
+
+      <div class="vs-grid" data-reveal-group>
+        <article class="vs-card" data-reveal-item>
+          <p class="vs-name mono">VS. BIGBELLY</p>
+          <p class="vs-body">Bigbelly replaces the whole bin. BinSense mounts inside the one you already have — cheaper to deploy, and live in a day instead of a procurement cycle.</p>
+        </article>
+        <article class="vs-card" data-reveal-item>
+          <p class="vs-name mono">VS. SENSONEO / ENEVO</p>
+          <p class="vs-body">Sensoneo and Enevo are built for municipal and hauler-scale contracts. BinSense sells directly to your facility's ops manager — no RFP, no city council.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============================= PRICING ============================= -->
+    <section class="section" id="pricing" data-reveal>
+      <p class="eyebrow">Pricing</p>
+      <h2>Simple, upfront pricing.</h2>
+
+      <div class="pricing-grid" data-reveal-group>
+        <div class="price-card" data-reveal-item>
+          <p class="price-figure mono">$100</p>
+          <p class="price-unit">per sensor, one-time</p>
+        </div>
+        <div class="price-card" data-reveal-item>
+          <p class="price-figure mono">$10</p>
+          <p class="price-unit">per sensor, per month</p>
+        </div>
+      </div>
+      <p class="section-note">No per-bin installation fee. No contract to start — the first 30 days are free.</p>
+    </section>
+
+    <!-- ============================= STAGE / HONESTY ============================= -->
+    <section class="section section--stage" id="about" data-reveal>
+      <p class="eyebrow">Where we are</p>
+      <h2>Early, and upfront about it.</h2>
+      <p class="section-lead">
+        BinSense is built by two Grade 11 students in Mississauga, Ontario.
+        We have a real, working hardware prototype — not a mockup — and
+        we're currently piloting with Canadian universities, malls, venues,
+        and hospitals. No paid customers yet. We'd rather tell you that
+        directly than have you find out later.
+      </p>
+    </section>
+
+    <!-- ============================= PILOT / CTA ============================= -->
+    <section class="section section--cta" id="pilot" data-reveal>
+      <p class="eyebrow">Get started</p>
+      <h2>Try it free for 30 days.</h2>
+      <p class="section-lead">
+        Free 30-day pilots for Canadian universities, malls, venues, and
+        hospitals. Tell us about your site and we'll get a sensor to you.
+      </p>
+
+      <!--
+        No backend for this static site. The form assembles a mailto: link
+        from the fields below and hands off to the visitor's mail client —
+        real behavior, not a fake "submitted!" success state with nothing
+        behind it.
+
+        pilot@binsense.example is a PLACEHOLDER (the .example TLD is
+        reserved by RFC 2606 and never resolves) — swap in the real pilot
+        inbox before this site goes live. Flagged in OVERNIGHT_SUMMARY.md.
+      -->
+      <form class="pilot-form" id="pilotForm" data-reveal-item>
+        <div class="field">
+          <label for="name">Name</label>
+          <input type="text" id="name" name="name" required autocomplete="name">
+        </div>
+        <div class="field">
+          <label for="org">Organization</label>
+          <input type="text" id="org" name="org" required autocomplete="organization">
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" required autocomplete="email">
+        </div>
+        <div class="field">
+          <label for="siteType">Site type</label>
+          <select id="siteType" name="siteType" required>
+            <option value="" disabled selected>Choose one</option>
+            <option value="University">University</option>
+            <option value="Mall">Mall</option>
+            <option value="Venue">Venue</option>
+            <option value="Hospital">Hospital</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="field field--wide">
+          <label for="message">A bit about your site (optional)</label>
+          <textarea id="message" name="message" rows="3"></textarea>
+        </div>
+        <button class="btn btn-primary field--wide" type="submit">Request a free 30-day pilot →</button>
+        <p class="form-note">Opens your email client with these details filled in.</p>
+      </form>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer-mark">BinSense</div>
+    <p>Mississauga, Ontario, Canada</p>
+  </footer>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

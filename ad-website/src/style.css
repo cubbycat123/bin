@@ -1,0 +1,615 @@
+/* ==========================================================================
+   Tokens
+   ========================================================================== */
+
+:root {
+  --ink: #17181c;
+  --ink-soft: #3a3c44;
+  --paper: #f6f5f1;
+  --paper-raised: #ffffff;
+  --signal: #ff6b35;         /* backgrounds/fills/borders only — 2.6:1 on paper, fails text contrast */
+  --signal-text: #c44016;    /* same hue, darkened for text/outlines — 4.7:1 on paper, 5.1:1 on white */
+  --signal-dim: #ffe4d6;
+  --steel: #5f6472;          /* 5.4:1 on paper, 5.9:1 on white — was #767b87 at 3.9:1, failed AA */
+  --line: #e1dfd6;
+
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --container: 1120px;
+}
+
+/* ==========================================================================
+   Reset + base
+   ========================================================================== */
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+img { max-width: 100%; display: block; }
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+h1, h2, h3, p, ol, ul, figure {
+  margin: 0;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  letter-spacing: 0.02em;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 12px 20px;
+  z-index: 100;
+}
+.skip-link:focus {
+  left: 12px;
+  top: 12px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--signal-text);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Type scale
+   ========================================================================== */
+
+h1 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(2.4rem, 5vw, 4.1rem);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.8rem, 3.4vw, 2.5rem);
+  line-height: 1.12;
+  letter-spacing: -0.005em;
+  max-width: 18ch;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--signal-text);
+  margin-bottom: 14px;
+}
+
+.section-lead {
+  font-size: 1.08rem;
+  color: var(--ink-soft);
+  max-width: 62ch;
+  margin-top: 18px;
+  line-height: 1.6;
+}
+
+.section-note {
+  margin-top: 20px;
+  color: var(--steel);
+  font-size: 0.92rem;
+}
+
+/* ==========================================================================
+   Buttons
+   ========================================================================== */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.98rem;
+  padding: 14px 24px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out), background 160ms ease, border-color 160ms ease;
+}
+
+.btn-primary {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+.btn-primary:hover {
+  background: var(--signal);
+  border-color: var(--signal);
+  /* paper-on-signal is 2.6:1 (fails text contrast) — ink-on-signal is 6.3:1 */
+  color: var(--ink);
+}
+
+.btn-primary:active {
+  transform: scale(0.97);
+}
+
+/* ==========================================================================
+   Nav
+   ========================================================================== */
+
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 20px clamp(20px, 5vw, 64px);
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+
+.nav-mark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+}
+
+.nav-mark-glyph {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--signal);
+  flex-shrink: 0;
+}
+
+.nav-links {
+  display: flex;
+  gap: 28px;
+  margin-right: auto;
+  font-size: 0.94rem;
+  color: var(--ink-soft);
+}
+
+.nav-links a:hover { color: var(--ink); }
+
+.nav-cta {
+  padding: 10px 18px;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 720px) {
+  .nav-links { display: none; }
+}
+
+/* ==========================================================================
+   Hero
+   ========================================================================== */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+  gap: clamp(32px, 6vw, 80px);
+  align-items: center;
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: clamp(56px, 10vw, 120px) clamp(20px, 5vw, 64px) clamp(48px, 8vw, 96px);
+}
+
+.hero-lead {
+  margin-top: 22px;
+  font-size: 1.15rem;
+  color: var(--ink-soft);
+  max-width: 46ch;
+  line-height: 1.6;
+}
+
+.hero-actions {
+  margin-top: 34px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.hero-price {
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  color: var(--steel);
+}
+.hero-price span { color: var(--steel); }
+
+.hero-visual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.gauge {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 28px;
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  width: 100%;
+}
+
+.gauge-frame {
+  position: relative;
+  width: 68px;
+  height: 220px;
+  border-radius: 10px;
+  border: 2px solid var(--ink);
+  overflow: hidden;
+  background: var(--paper);
+  flex-shrink: 0;
+}
+
+/* Positioned from the top, so a "65% full" mark sits at top: 35% (fill
+   itself grows from the bottom as a height %, so these two coordinate
+   systems are inverses of each other — see the comment in main.js). */
+.gauge-threshold {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 35%;
+  border-top: 2px dashed var(--steel);
+  opacity: 0.6;
+}
+
+.gauge-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4%;
+  background: var(--steel);
+  border-radius: 0 0 8px 8px;
+}
+
+.gauge-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gauge-label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  color: var(--steel);
+}
+
+.gauge-value {
+  font-family: var(--font-mono);
+  font-size: 2.4rem;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.gauge-caption {
+  font-size: 0.78rem;
+  color: var(--steel);
+  text-align: center;
+  max-width: 34ch;
+}
+
+@media (max-width: 880px) {
+  .hero { grid-template-columns: 1fr; }
+  .hero-visual { max-width: 340px; margin: 0 auto; }
+}
+
+/* ==========================================================================
+   Sections (shared)
+   ========================================================================== */
+
+.section {
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: clamp(56px, 8vw, 96px) clamp(20px, 5vw, 64px);
+  border-top: 1px solid var(--line);
+}
+
+/* ==========================================================================
+   Problem — compare cards
+   ========================================================================== */
+
+.compare {
+  margin-top: 40px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.compare-card {
+  padding: 28px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+}
+
+.compare-card--accent {
+  /* signal-text, not signal — this border is the "highlighted option"
+     indicator, so it needs the 3:1 WCAG non-text minimum; --signal alone is 2.6:1 */
+  border-color: var(--signal-text);
+  background: color-mix(in srgb, var(--signal-dim) 55%, var(--paper-raised));
+}
+
+.compare-kicker {
+  font-size: 0.72rem;
+  color: var(--steel);
+  margin-bottom: 10px;
+}
+.compare-card--accent .compare-kicker { color: var(--signal-text); }
+
+.compare-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.15rem;
+  margin-bottom: 8px;
+}
+
+.compare-body {
+  color: var(--ink-soft);
+  font-size: 0.96rem;
+  line-height: 1.55;
+}
+
+@media (max-width: 640px) {
+  .compare { grid-template-columns: 1fr; }
+}
+
+/* ==========================================================================
+   How it works — steps
+   ========================================================================== */
+
+.steps {
+  margin-top: 44px;
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 32px;
+}
+
+.step {
+  padding-top: 20px;
+  border-top: 2px solid var(--ink);
+}
+
+.step-num {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--signal-text);
+  margin-bottom: 14px;
+}
+
+.step-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.15rem;
+  margin-bottom: 10px;
+}
+
+.step-body {
+  color: var(--ink-soft);
+  font-size: 0.96rem;
+  line-height: 1.55;
+}
+
+@media (max-width: 780px) {
+  .steps { grid-template-columns: 1fr; }
+}
+
+/* ==========================================================================
+   Differentiation — vs cards
+   ========================================================================== */
+
+.vs-grid {
+  margin-top: 40px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.vs-card {
+  padding: 28px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.vs-name {
+  font-size: 0.76rem;
+  color: color-mix(in srgb, var(--paper) 60%, transparent);
+  margin-bottom: 12px;
+}
+
+.vs-body {
+  font-size: 0.98rem;
+  line-height: 1.6;
+  color: color-mix(in srgb, var(--paper) 92%, transparent);
+}
+
+@media (max-width: 640px) {
+  .vs-grid { grid-template-columns: 1fr; }
+}
+
+/* ==========================================================================
+   Pricing
+   ========================================================================== */
+
+.pricing-grid {
+  margin-top: 40px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  max-width: 560px;
+}
+
+.price-card {
+  padding: 32px 28px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper-raised);
+}
+
+.price-figure {
+  font-size: 2.6rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.price-unit {
+  margin-top: 10px;
+  color: var(--steel);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 560px) {
+  .pricing-grid { grid-template-columns: 1fr; max-width: 320px; }
+}
+
+/* ==========================================================================
+   Stage / honesty
+   ========================================================================== */
+
+.section--stage {
+  background: var(--paper-raised);
+}
+
+/* ==========================================================================
+   CTA / pilot form
+   ========================================================================== */
+
+.section--cta {
+  padding-bottom: clamp(72px, 10vw, 140px);
+}
+
+.pilot-form {
+  margin-top: 40px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  max-width: 640px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field--wide { grid-column: 1 / -1; }
+
+.field label {
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+}
+
+.field input,
+.field select,
+.field textarea {
+  font: inherit;
+  font-size: 0.96rem;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+  color: var(--ink);
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: var(--ink);
+}
+
+.field textarea { resize: vertical; }
+
+.pilot-form .btn { justify-content: center; margin-top: 6px; }
+
+.form-note {
+  grid-column: 1 / -1;
+  font-size: 0.8rem;
+  color: var(--steel);
+  margin-top: -6px;
+}
+
+@media (max-width: 560px) {
+  .pilot-form { grid-template-columns: 1fr; }
+}
+
+/* ==========================================================================
+   Footer
+   ========================================================================== */
+
+.site-footer {
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: 32px clamp(20px, 5vw, 64px) 56px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--steel);
+  font-size: 0.88rem;
+}
+
+.site-footer-mark {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* ==========================================================================
+   Scroll reveal
+   ========================================================================== */
+/* Default is fully visible — real content works with no JS at all. main.js
+   only adds .reveal-hidden (progressive enhancement) if it loads AND the
+   visitor hasn't asked for reduced motion, then removes it via ScrollTrigger
+   as each element enters the viewport. Failing open to "visible" beats
+   failing closed to "blank page" if a script ever breaks. */
+
+[data-reveal],
+[data-reveal-item] {
+  transition: opacity 550ms var(--ease-out), transform 550ms var(--ease-out);
+}
+
+.reveal-hidden {
+  opacity: 0;
+  transform: translateY(26px);
+}

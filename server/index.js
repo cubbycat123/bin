@@ -1,44 +1,72 @@
-// Live data backend for BinSight.
+// BinSight backend — the only source of bin data the app has.
 //
-// The chain this stands in for:
+// The chain this sits in:
 //
-//   trashcan chip --LoRaWAN radio-->  gateway ("router")  -->  Internet
+//   trashcan sensor --LoRaWAN radio-->  gateway ("router")  -->  Internet
 //     --> LoRaWAN network server (The Things Network / ChirpStack / etc.)
 //     --> HTTP webhook, decoded payload  -->  POST /api/uplink  (this file)
-//     --> broadcast over WebSocket  -->  every open dashboard tab
+//     --> persisted to SQLite            -->  server/store.js
+//     --> pushed over a WebSocket        -->  every open dashboard tab
 //
 // Until a gateway exists, POST /api/uplink is also exactly what you hit
 // directly — by hand, with a script, or straight from a WiFi-capable dev
-// board — to prove the "live board updates the instant data arrives" path
-// end to end. See server/simulate-uplink.js for a scriptable stand-in sensor.
+// board — to exercise the real path end to end. server/simulate-uplink.js is
+// a scriptable stand-in sensor that does precisely that.
 //
-// Swap in a real network server later by pointing its HTTP integration at
-// this same endpoint — nothing else in this file, or in the frontend, needs
-// to change.
+// Swapping in a real network server later means pointing its HTTP integration
+// at this same endpoint with the same shared secret. Nothing in this file, and
+// nothing in the frontend, has to change.
+
+import './env.js' // must be first — later imports read process.env at load time
 
 import express from 'express'
+import fs from 'node:fs'
 import { createServer } from 'node:http'
 import { WebSocketServer } from 'ws'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as store from './store.js'
+import { receiveUplink } from './ingest.js'
+import { requireUplinkAuth, requireUplinkSecret } from './auth.js'
+import { DB_PATH } from './db.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const DIST_DIR = path.join(__dirname, '..', 'dist')
 const PORT = process.env.PORT || 8787
 const OFFLINE_SWEEP_MS = 60 * 1000
 
+// Refuses to boot if BINSIGHT_UPLINK_SECRET is missing — see server/auth.js.
+requireUplinkSecret()
+
 const app = express()
-app.use(express.json())
+// Uplinks are a few hundred bytes; a cap keeps an open webhook endpoint from
+// being handed a 10 MB body to parse.
+app.use(express.json({ limit: '64kb' }))
 
 const httpServer = createServer(app)
 const wss = new WebSocketServer({ server: httpServer, path: '/ws' })
 
-function broadcast() {
-  const payload = JSON.stringify({ type: 'bins', bins: store.getBins() })
+// --- WebSocket push ---------------------------------------------------
+//
+// Two message shapes:
+//
+//   { type: 'bins', bins }        full snapshot — sent once, on connect
+//   { type: 'bin', bin }          one bin changed
+//   { type: 'bin-removed', id }   one bin de-provisioned
+//
+// Deltas rather than snapshots because a snapshot is O(fleet) work on every
+// single reading: with a few hundred bins, one uplink meant re-serialising the
+// entire fleet for every open tab. A delta is one bin, and the client merges
+// it into the cache it already has (see src/sensorApi.js).
+
+function broadcast(message) {
+  const payload = JSON.stringify(message)
   for (const client of wss.clients) {
     if (client.readyState === client.OPEN) client.send(payload)
   }
 }
+
+const broadcastBin = (bin) => broadcast({ type: 'bin', bin })
 
 wss.on('connection', (socket) => {
   socket.send(JSON.stringify({ type: 'bins', bins: store.getBins() }))
@@ -50,51 +78,108 @@ app.get('/api/bins', (req, res) => {
   res.json(store.getBins())
 })
 
+// History is its own endpoint rather than a field on every bin: it's the
+// largest thing we hold, it grows forever, and exactly one bin's worth is
+// ever on screen at a time.
+app.get('/api/bins/:id/history', (req, res) => {
+  const points = store.getHistory(req.params.id, { days: req.query.days })
+  if (points === null) return res.status(404).json({ error: 'unknown bin id' })
+  res.json(points)
+})
+
 // Device provisioning: register a bin/sensor before it's allowed to report.
-app.post('/api/bins', (req, res) => {
-  const bin = store.addBin(req.body ?? {})
-  broadcast()
-  res.status(201).json(bin)
+app.post('/api/bins', (req, res, next) => {
+  try {
+    const bin = store.addBin(req.body ?? {})
+    broadcastBin(bin)
+    res.status(201).json(bin)
+  } catch (err) {
+    next(err)
+  }
 })
 
 app.delete('/api/bins/:id', (req, res) => {
-  store.removeBin(req.params.id)
-  broadcast()
+  const removed = store.removeBin(req.params.id)
+  if (removed) broadcast({ type: 'bin-removed', id: req.params.id })
   res.status(204).end()
 })
 
 app.post('/api/bins/:id/collect', (req, res) => {
   const bin = store.markCollected(req.params.id)
   if (!bin) return res.status(404).json({ error: 'unknown bin id' })
-  broadcast()
+  broadcastBin(bin)
   res.json(bin)
 })
 
-// The endpoint every sensor reading ultimately lands on, whether it comes
-// from a real LoRaWAN network server's webhook or a manual test uplink.
-// Body: { deviceId, fillPercentage, batteryPercentage, lat?, lng? }
-app.post('/api/uplink', (req, res) => {
-  const bin = store.ingestUplink(req.body ?? {})
-  if (!bin) {
-    return res.status(404).json({
-      error: `unknown deviceId "${req.body?.deviceId}" — register it first with POST /api/bins`,
-    })
+// The endpoint every sensor reading ultimately lands on, whether it comes from
+// a real LoRaWAN network server's webhook or a manual test uplink.
+// Body: { deviceId, fillPercentage?, batteryPercentage?, lat?, lng?, fCnt?, deviceTime? }
+app.post('/api/uplink', requireUplinkAuth, (req, res) => {
+  const result = receiveUplink(req.body ?? {}, { source: 'http' })
+
+  switch (result.status) {
+    case 'invalid':
+      return res.status(400).json({ error: result.error })
+
+    case 'unknown-device':
+      return res.status(404).json({
+        error: `unknown deviceId "${req.body?.deviceId}" — register it first with POST /api/bins`,
+      })
+
+    // 200, not 409: a duplicate means we already have this reading, so the
+    // caller's job is done. Anything but a 2xx and the network server keeps
+    // retrying the webhook it's already delivered.
+    case 'duplicate':
+      return res.json({ status: 'duplicate', bin: result.bin })
+
+    default:
+      // The reading is already on disk — receiveUplink() doesn't return until
+      // the SQLite transaction commits — so a crash here loses a notification,
+      // not data. Reconnecting clients get the truth in their snapshot.
+      broadcastBin(result.bin)
+      return res.json({ status: 'accepted', stale: result.stale, gap: result.gap, bin: result.bin })
   }
-  broadcast()
-  res.json(bin)
 })
 
-// Serve the built dashboard so this one process can be the whole deployment.
-app.use(express.static(path.join(__dirname, '..', 'dist')))
+// --- static dashboard -------------------------------------------------
+// Serving dist/ lets this one process be the whole deployment. In development
+// vite serves the app on :5173 and proxies /api and /ws here instead.
+
+app.use(express.static(DIST_DIR))
 app.use((req, res, next) => {
   if (req.path.startsWith('/api')) return next()
-  res.sendFile(path.join(__dirname, '..', 'dist', 'index.html'))
+
+  const indexHtml = path.join(DIST_DIR, 'index.html')
+  if (!fs.existsSync(indexHtml)) {
+    return res
+      .status(503)
+      .type('text/plain')
+      .send(
+        'No built dashboard found in dist/.\n\n' +
+          'Run `npm run build` to build it, or use `npm run dev` and open\n' +
+          'http://localhost:5173 — vite serves the app and proxies the API here.\n',
+      )
+  }
+  res.sendFile(indexHtml)
+})
+
+app.use((err, req, res, next) => {
+  if (err.name === 'StoreError') return res.status(err.status).json({ error: err.message })
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid JSON body' })
+  console.error('[server] unhandled error:', err)
+  res.status(500).json({ error: 'internal error' })
 })
 
 setInterval(() => {
-  if (store.sweepOffline()) broadcast()
+  for (const bin of store.sweepOffline()) broadcastBin(bin)
 }, OFFLINE_SWEEP_MS)
 
 httpServer.listen(PORT, () => {
-  console.log(`BinSight live backend on http://localhost:${PORT}`)
+  const count = store.getBins().length
+  console.log(`BinSight backend on http://localhost:${PORT}`)
+  console.log(`  database   ${DB_PATH}`)
+  console.log(`  registered ${count} device${count === 1 ? '' : 's'}`)
+  if (count === 0) {
+    console.log('  no devices yet — register one with POST /api/bins (see README)')
+  }
 })

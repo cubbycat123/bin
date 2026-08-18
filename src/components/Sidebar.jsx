@@ -1,7 +1,6 @@
 import { BRAND } from '../config'
 import { cx } from '../utils'
-import { isLive } from '../dataSource'
-import { Logo, IconGrid, IconMapPin, IconBell, IconTruck, IconPause, IconPlay, IconClipboard } from '../icons'
+import { Logo, IconGrid, IconMapPin, IconBell, IconTruck, IconClipboard } from '../icons'
 
 const NAV = [
   { id: 'dashboard', label: 'Dashboard', Icon: IconGrid },
@@ -10,7 +9,18 @@ const NAV = [
   { id: 'route', label: 'Route', Icon: IconTruck },
 ]
 
-export default function Sidebar({ view, onNavigate, alertCount, paused, onTogglePaused, onOpenWorklist }) {
+// The dot at the bottom reports the WebSocket, not a mood: green and pulsing
+// only while readings can actually reach this tab. A dashboard that looks
+// alive while its feed is down is worse than one that admits it.
+const CONNECTION = {
+  connecting: { label: 'Connecting to sensor feed…', modifier: 'idle' },
+  live: { label: 'Live · sensor feed connected', modifier: null },
+  offline: { label: 'Feed disconnected · retrying', modifier: 'down' },
+}
+
+export default function Sidebar({ view, onNavigate, alertCount, connection, onOpenWorklist }) {
+  const feed = CONNECTION[connection] ?? CONNECTION.connecting
+
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -43,15 +53,9 @@ export default function Sidebar({ view, onNavigate, alertCount, paused, onToggle
           <IconClipboard />
           <span className="nav-label">Crew worklist</span>
         </button>
-        {!isLive && (
-          <button className="sim-toggle" onClick={onTogglePaused} title={paused ? 'Resume simulation' : 'Pause simulation'}>
-            {paused ? <IconPlay width={14} height={14} /> : <IconPause width={14} height={14} />}
-            <span className="nav-label">{paused ? 'Resume sim' : 'Pause sim'}</span>
-          </button>
-        )}
-        <div className="sim-note">
-          <span className={cx('pulse-dot', !isLive && paused && 'pulse-dot--paused')} />
-          <span className="nav-label">{isLive ? 'Live · real sensor feed' : 'Demo mode · simulated sensors'}</span>
+        <div className="sim-note" title={feed.label}>
+          <span className={cx('pulse-dot', feed.modifier && `pulse-dot--${feed.modifier}`)} />
+          <span className="nav-label">{feed.label}</span>
         </div>
       </div>
     </aside>

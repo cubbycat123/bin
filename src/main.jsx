@@ -7,8 +7,8 @@ import Worklist from './components/Worklist'
 
 // Tiny client-side router: '/worklist' (or '#/worklist') is the crew view,
 // everything else is the dashboard. pushState navigation keeps the page —
-// and therefore the shared simulator instance — alive across view switches,
-// so both views always show the same bins.
+// and therefore the one open WebSocket and its bin cache — alive across view
+// switches, so both views always show the same bins without reconnecting.
 function getRoute() {
   const path = window.location.pathname.replace(/\/+$/, '')
   if (path.endsWith('/worklist') || window.location.hash === '#/worklist') return 'worklist'

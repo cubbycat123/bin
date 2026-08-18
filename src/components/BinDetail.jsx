@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   AreaChart,
   Area,
@@ -12,7 +12,8 @@ import {
 import { StatusPill } from './bits'
 import { IconX, IconCheck, IconDownload, IconTrash, IconBattery, IconWifi, IconWifiOff } from '../icons'
 import { FULL_THRESHOLD } from '../config'
-import { timeAgo, formatDateShort, formatDateTime, downloadCsv, DAY, cx } from '../utils'
+import { dataSource } from '../dataSource'
+import { timeAgo, formatDateShort, formatDateTime, downloadCsv, cx, cssVar, statusColor } from '../utils'
 
 /** Count collection events in the visible history (a sharp fill-level drop). */
 function countCollections(points) {
@@ -25,18 +26,60 @@ function countCollections(points) {
 
 export default function BinDetail({ bin, onClose, onCollect, onRemove }) {
   const [rangeDays, setRangeDays] = useState(7)
+  const [history, setHistory] = useState(null) // null while loading
+  const [historyError, setHistoryError] = useState(null)
 
-  const cutoff = Date.now() - rangeDays * DAY
-  const data = bin.history
-    .filter((p) => p.timestamp >= cutoff)
-    .map((p) => ({ t: p.timestamp, fill: p.fillPercentage }))
+  // History lives on the server, not on the bin — a fleet snapshot would be
+  // enormous if every bin dragged its readings along. Refetched when a new
+  // uplink moves lastUpdated, which is what makes the chart grow live.
+  useEffect(() => {
+    let cancelled = false
+    setHistoryError(null)
+    dataSource
+      .getHistory(bin.id, rangeDays)
+      .then((points) => {
+        if (!cancelled) setHistory(points)
+      })
+      .catch((err) => {
+        if (cancelled) return
+        setHistory([])
+        setHistoryError(err.message)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [bin.id, rangeDays, bin.lastUpdated])
+
+  const points = history ?? []
+  const data = points.map((p) => ({ t: p.timestamp, fill: p.fillPercentage }))
+
+  // Recharts wants literal colours, so the chart pulls them from the same
+  // custom properties as the rest of the UI rather than carrying its own.
+  const chart = useMemo(
+    () => ({
+      grid: cssVar('--grey-100'),
+      axis: cssVar('--faint'),
+      border: cssVar('--line-strong'),
+      surface: cssVar('--surface'),
+      full: cssVar('--full'),
+      series: statusColor(bin.status),
+    }),
+    [bin.status],
+  )
 
   const exportCsv = () => {
     downloadCsv(
-      `${bin.name.replace(/\W+/g, '-').toLowerCase()}-history.csv`,
+      `${bin.name.replace(/\W+/g, '-').toLowerCase()}-history-${rangeDays}d.csv`,
       [
-        ['timestamp', 'fill_percentage'],
-        ...bin.history.map((p) => [new Date(p.timestamp).toISOString(), p.fillPercentage]),
+        // Both clocks: when the sensor took the reading, and when this server
+        // received it. They differ whenever an uplink is delayed or replayed.
+        ['device_time', 'received_at', 'fill_percentage', 'battery_percentage'],
+        ...points.map((p) => [
+          p.deviceTime ? new Date(p.deviceTime).toISOString() : '',
+          new Date(p.receivedAt).toISOString(),
+          p.fillPercentage,
+          p.batteryPercentage ?? '',
+        ]),
       ],
     )
   }
@@ -95,55 +138,82 @@ export default function BinDetail({ bin, onClose, onCollect, onRemove }) {
                 ))}
               </div>
             </div>
-            <ResponsiveContainer width="100%" height={210}>
-              <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -14 }}>
-                <defs>
-                  <linearGradient id="fillGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#0d9488" stopOpacity={0.35} />
-                    <stop offset="100%" stopColor="#0d9488" stopOpacity={0.03} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e9e7" />
-                <XAxis
-                  dataKey="t"
-                  type="number"
-                  scale="time"
-                  domain={['dataMin', 'dataMax']}
-                  tickFormatter={formatDateShort}
-                  tick={{ fontSize: 11, fill: '#5b7280' }}
-                  minTickGap={42}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  domain={[0, 100]}
-                  tickFormatter={(v) => `${v}%`}
-                  tick={{ fontSize: 11, fill: '#5b7280' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  labelFormatter={formatDateTime}
-                  formatter={(v) => [`${v}%`, 'Fill level']}
-                  contentStyle={{ borderRadius: 10, border: '1px solid #e2e9e7', fontSize: 12 }}
-                />
-                <ReferenceLine
-                  y={FULL_THRESHOLD}
-                  stroke="#dc2626"
-                  strokeDasharray="4 4"
-                  label={{ value: 'Full', fill: '#dc2626', fontSize: 10, position: 'insideTopRight' }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="fill"
-                  stroke="#0d9488"
-                  strokeWidth={2}
-                  fill="url(#fillGrad)"
-                  dot={false}
-                  isAnimationActive={false}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+
+            {history === null ? (
+              <p className="chart-note">Loading readings…</p>
+            ) : historyError ? (
+              <p className="chart-note chart-note--error">Couldn't load history: {historyError}</p>
+            ) : data.length === 0 ? (
+              <p className="chart-note">
+                No readings in the last {rangeDays} days. The chart fills in as this device
+                reports.
+              </p>
+            ) : (
+              <ResponsiveContainer width="100%" height={190}>
+                <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
+                  {/* No gradient fill, no dots, no shadow — just the trace.
+                      Its colour is this bin's status colour, so a full bin's
+                      line is the same red as its badge. */}
+                  <CartesianGrid vertical={false} stroke={chart.grid} strokeWidth={1} />
+                  <XAxis
+                    dataKey="t"
+                    type="number"
+                    scale="time"
+                    domain={['dataMin', 'dataMax']}
+                    tickFormatter={formatDateShort}
+                    tick={{ fontSize: 11, fill: chart.axis }}
+                    minTickGap={42}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    domain={[0, 100]}
+                    ticks={[0, 25, 50, 75, 100]}
+                    tickFormatter={(v) => `${v}%`}
+                    tick={{ fontSize: 11, fill: chart.axis }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    labelFormatter={formatDateTime}
+                    formatter={(v) => [`${v}%`, 'Fill level']}
+                    cursor={{ stroke: chart.axis, strokeWidth: 1 }}
+                    contentStyle={{
+                      borderRadius: 4,
+                      border: `1px solid ${chart.border}`,
+                      background: chart.surface,
+                      boxShadow: 'none',
+                      fontSize: 12,
+                      padding: '6px 8px',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                    labelStyle={{ color: chart.axis, marginBottom: 2 }}
+                  />
+                  <ReferenceLine
+                    y={FULL_THRESHOLD}
+                    stroke={chart.full}
+                    strokeDasharray="3 3"
+                    strokeWidth={1}
+                    label={{
+                      value: `Full ${FULL_THRESHOLD}%`,
+                      fill: chart.full,
+                      fontSize: 10,
+                      position: 'insideTopRight',
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="fill"
+                    stroke={chart.series}
+                    strokeWidth={1.75}
+                    fill="none"
+                    dot={false}
+                    activeDot={{ r: 3, strokeWidth: 0, fill: chart.series }}
+                    isAnimationActive={false}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
           </div>
 
           <dl className="info-list">
@@ -151,8 +221,12 @@ export default function BinDetail({ bin, onClose, onCollect, onRemove }) {
             <div><dt>Capacity</dt><dd>{bin.capacityLiters.toLocaleString()} L</dd></div>
             <div><dt>Sensor ID</dt><dd>{bin.deviceId}</dd></div>
             <div><dt>Network</dt><dd>{bin.network}</dd></div>
+            {/* The frame counter is how uplink loss is tracked — a jump in it
+                means readings never made it. Handy when a device looks flaky. */}
+            <div><dt>Frame counter</dt><dd>{bin.lastFCnt ?? '—'}</dd></div>
             <div><dt>Coordinates</dt><dd>{bin.lat.toFixed(4)}, {bin.lng.toFixed(4)}</dd></div>
-            <div><dt>Collections ({rangeDays} d)</dt><dd>{countCollections(data.map((d) => ({ fillPercentage: d.fill })))}</dd></div>
+            <div><dt>Readings ({rangeDays} d)</dt><dd>{points.length}</dd></div>
+            <div><dt>Collections ({rangeDays} d)</dt><dd>{countCollections(points)}</dd></div>
           </dl>
         </div>
 
@@ -160,7 +234,7 @@ export default function BinDetail({ bin, onClose, onCollect, onRemove }) {
           <button className="btn btn--primary" onClick={onCollect}>
             <IconCheck width={15} height={15} /> Mark collected
           </button>
-          <button className="btn btn--ghost" onClick={exportCsv}>
+          <button className="btn btn--ghost" onClick={exportCsv} disabled={points.length === 0}>
             <IconDownload width={15} height={15} /> Export CSV
           </button>
           <button className="btn btn--danger" onClick={onRemove}>

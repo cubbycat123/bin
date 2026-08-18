@@ -78,3 +78,24 @@ export function downloadCsv(filename, rows) {
 export function cx(...parts) {
   return parts.filter(Boolean).join(' ')
 }
+
+/**
+ * Read a design token from src/index.css.
+ *
+ * Charts are drawn by a library that wants literal colour strings, not
+ * classes. Reading the custom property keeps the palette defined in exactly
+ * one place, so a chart series for a "full" bin is the same red as its badge
+ * and can never drift from it.
+ */
+export function cssVar(name, fallback = '') {
+  if (typeof window === 'undefined') return fallback
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+  return value || fallback
+}
+
+/** The status palette, resolved to literal colours for chart libraries. */
+export function statusColor(status) {
+  return cssVar(
+    { ok: '--ok', warning: '--warn', full: '--full', offline: '--off' }[status] ?? '--off',
+  )
+}

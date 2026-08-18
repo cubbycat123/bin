@@ -333,3 +333,80 @@ site is shown to anyone outside this repo.**
 Vite/esbuild dev-tooling chain as the root project, not introduced tonight.
 
 ---
+
+## Task 4 — Research (done, including the "if time remains" item)
+
+TTN v3 webhook schema research is covered under Task 2 above, not repeated
+here — that's where it's actually used.
+
+**`Financials/unit-economics.md`** (new file — none existed to edit
+placeholders in, same situation as the Competitors file below): sourced one
+real, currently-listed part per BOM category the brief asked for, each with
+a link and today's date, pulled from live DigiKey pages:
+
+- Ultrasonic sensor — DFRobot A02YYUW, $17.88
+- LoRa/MCU module — RAK3172-8-SM-NI (STM32WLE5 SiP), $10.27 down to $6.92
+  at 900 units
+- Battery — two real Li-SOCl₂ options at different capacity/cost points
+  (Tadiran TL-5903 AA $9.30, or TL-5930 D-cell $25.11), flagged that
+  choosing between them needs an actual measured power budget from a
+  prototype, not a guess
+- Enclosure — Hammond 1591XXCSFLBK, $7.32 — and caught a wrong IP rating
+  along the way: a first-pass search summary called it IP65, the actual
+  DigiKey listing says IP54. Went with the verified number, noted the
+  correction in the file so it's not silently wrong.
+
+Computed a rough parts-only total (~$45–61/unit depending on battery
+choice) against the $100/sensor price point — real math from the sourced
+numbers, not a fabricated margin figure — with an explicit caveat that this
+excludes PCB, assembly, antenna, and labor, none of which were priced
+tonight because there's no schematic yet to price them against.
+
+**`Competitors/competitor-analysis.md`** (also a new file): Bigbelly
+(~$4,000/unit purchase or ~$4,560/unit on a 5-year lease, third-party
+source, no official Bigbelly pricing exists publicly), Sensoneo (found two
+conflicting numbers for the same product — €208.90 read directly off the
+live page vs. €329.90 from an AI search summary citing what looked like the
+same source — flagged as unresolved rather than picking one silently), and
+Enevo (no public per-unit price exists anywhere; confirmed quote-only,
+which if anything reinforces the pitch's existing claim about their sales
+model rather than requiring a pricing update). None of the three publish
+official pricing — noted plainly rather than presenting reseller/estimate
+figures as confirmed quotes.
+
+Both files are genuinely new — flagging again here (having already said so
+at the top of each file) because the brief's phrasing ("replace the current
+`$[ ]` placeholders," "verify the pricing already cited") assumes both
+files existed with prior content. Neither did anywhere in this repo, on
+this branch or `main`. Wrote them fresh to the same standard the brief
+asked for — sourced, dated, honest about what's estimate vs. confirmed —
+rather than treating the missing files as a blocker.
+
+---
+
+## Where the night landed
+
+All four tasks done, in priority order, nothing left half-finished.
+Everything is committed incrementally on `overnight/security-and-site`
+(commit-per-logical-piece, see `git log` on this branch) — nothing is
+sitting uncommitted. Ready for the founder to review and merge by hand;
+nothing was pushed, deployed, or merged to `main`.
+
+**Read this before anything else customer-facing happens:**
+1. `ad-website/src/main.js` — `PILOT_INBOX` is a placeholder
+   (`pilot@binsense.example`, an RFC 2606 address that will never resolve).
+   Swap it for a real inbox before the site is shown to anyone outside this
+   repo.
+2. The dashboard's session auth is one shared team password, not per-user
+   named accounts — see Task 1's "real limitations" section above before
+   telling a pilot customer how dashboard access works.
+3. `Financials/unit-economics.md` and `Competitors/competitor-analysis.md`
+   are both brand-new files with real, dated, sourced numbers — but several
+   entries are explicitly flagged as needing a second look (the
+   AA-vs-D-cell battery power budget, the Sensoneo price discrepancy).
+   They're a solid starting point, not a final answer.
+4. `server/ingest.js` documents exactly what a real TTN/ChirpStack
+   integration needs (a payload formatter written against the real
+   sensor's byte format) — nothing there is wired into a live route, by
+   design, because that byte format doesn't exist yet to build against
+   honestly.

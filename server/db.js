@@ -50,6 +50,12 @@ export const db = await openDatabase(DB_PATH)
 db.exec('PRAGMA journal_mode = WAL')
 db.exec('PRAGMA synchronous = FULL')
 db.exec('PRAGMA foreign_keys = ON')
+// WAL still has a brief writer-vs-writer lock (checkpointing, or two
+// transactions racing). Without this, node:sqlite/better-sqlite3 throw
+// SQLITE_BUSY immediately instead of retrying — a real possibility once
+// uplinks, dashboard writes and the offline sweep are all hitting the same
+// file. 5s is generous relative to how fast a single INSERT/UPDATE commits.
+db.exec('PRAGMA busy_timeout = 5000')
 
 db.exec(`
   -- Bin/device registry: one row per provisioned sensor, holding its current

@@ -34,6 +34,12 @@ import * as store from './store.js'
 const EARLIEST_PLAUSIBLE_TIME = Date.parse('2020-01-01T00:00:00Z')
 const MAX_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000
 
+// Real device serials are a few dozen characters at most (LoRaWAN DevEUIs are
+// 16 hex chars). This isn't a format constraint — hardware varies — just a
+// backstop against something absurd landing in the bins table via the one
+// endpoint that's reachable by anyone who knows the shared secret.
+const MAX_DEVICE_ID_LENGTH = 128
+
 function invalid(error) {
   return { status: 'invalid', error }
 }
@@ -107,6 +113,9 @@ export function receiveUplink(payload = {}, { source = 'http' } = {}) {
 
   const deviceId = String(payload.deviceId ?? '').trim()
   if (!deviceId) return invalid('deviceId is required')
+  if (deviceId.length > MAX_DEVICE_ID_LENGTH) {
+    return invalid(`deviceId must be ${MAX_DEVICE_ID_LENGTH} characters or fewer`)
+  }
 
   const fill = percentage(payload.fillPercentage, 'fillPercentage')
   if (fill.error) return invalid(fill.error)

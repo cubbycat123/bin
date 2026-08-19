@@ -51,14 +51,20 @@ npm install                  # one-time setup — installs dependencies
 cp .env.example .env         # Windows PowerShell: copy .env.example .env
 ```
 
-Open `.env` and set an uplink secret. Generate one with:
+Open `.env` and set two secrets. Generate each with:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-The backend **refuses to start** without `BINSIGHT_UPLINK_SECRET` — `/api/uplink`
-takes readings from the public internet and must not run unauthenticated.
+- `BINSIGHT_UPLINK_SECRET` — the shared secret a LoRaWAN network server's
+  webhook presents to `/api/uplink`.
+- `BINSIGHT_DASHBOARD_SECRET` — the shared password for logging into the
+  dashboard itself.
+
+The backend **refuses to start** without either one set — `/api/uplink` takes
+readings from the public internet, and the dashboard/WebSocket serve live bin
+data, so neither can run unauthenticated.
 
 ```bash
 npm run dev                  # starts the backend AND the web dev server
@@ -82,10 +88,16 @@ above).
 
 ## Register a device and send a reading
 
-**1. Provision the bin.** Use the "Add bin" button in the app, or:
+**1. Provision the bin.** Use the "Add bin" button in the app (after logging
+in — see [Dashboard access](#dashboard-access) below), or from the command
+line, log in first to get a session cookie, then reuse it:
 
 ```bash
-curl -X POST http://localhost:8787/api/bins \
+curl -c cookies.txt -X POST http://localhost:8787/api/login \
+  -H "Content-Type: application/json" \
+  -d '{"password":"<BINSIGHT_DASHBOARD_SECRET from .env>"}'
+
+curl -b cookies.txt -X POST http://localhost:8787/api/bins \
   -H "Content-Type: application/json" \
   -d '{"name":"Prototype 1","address":"100 Queen St W","deviceId":"SN-2601","lat":43.6525,"lng":-79.3835}'
 ```
@@ -148,16 +160,43 @@ is the only loss signal an unacknowledged Class A uplink gives you.
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/api/bins` | — | Fleet snapshot (no history). |
-| `GET` | `/api/bins/:id/history?days=30` | — | One bin's readings. |
-| `POST` | `/api/bins` | — | Provision a bin/device. |
-| `DELETE` | `/api/bins/:id` | — | De-provision (drops its readings). |
-| `POST` | `/api/bins/:id/collect` | — | Mark emptied. |
+| `POST` | `/api/login` | — | Exchange the dashboard password for a session cookie. |
+| `POST` | `/api/logout` | — | Clear the session cookie. |
+| `GET` | `/api/bins` | session | Fleet snapshot (no history). |
+| `GET` | `/api/bins/:id/history?days=30` | session | One bin's readings. |
+| `POST` | `/api/bins` | session | Provision a bin/device. |
+| `DELETE` | `/api/bins/:id` | session | De-provision (drops its readings). |
+| `POST` | `/api/bins/:id/collect` | session | Mark emptied. |
 | `POST` | `/api/uplink` | shared secret | Ingest one sensor reading. |
 
-WebSocket at `/ws` pushes `{type:'bins', bins}` once on connect, then
-`{type:'bin', bin}` per change and `{type:'bin-removed', id}` on delete.
-Only the changed bin goes over the wire, not the whole fleet.
+All `/api` routes are rate-limited (120 req/min/IP; `/api/uplink` is tighter,
+30/min/IP, and `/api/login` is 10 attempts/15min/IP), and CORS only allows
+the origins in `BINSIGHT_ALLOWED_ORIGINS` (defaults cover `npm run dev` and
+`npm run server` unmodified).
+
+WebSocket at `/ws` requires the same session cookie as the REST routes above
+— an unauthenticated connection is rejected before the handshake completes,
+not accepted and then dropped. Once connected it pushes `{type:'bins', bins}`
+once, then `{type:'bin', bin}` per change and `{type:'bin-removed', id}` on
+delete. Only the changed bin goes over the wire, not the whole fleet.
+
+### Dashboard access
+
+The dashboard (both `/` and `/worklist`) sits behind a login screen backed by
+`BINSIGHT_DASHBOARD_SECRET` — one shared password for the whole team, not
+individual named accounts. Logging in sets an httpOnly, `SameSite=Strict`
+session cookie (`server/session.js`) that's required by every bin route and
+by the WebSocket. Sessions last 12 hours and don't survive a server restart
+(the signing key is generated fresh each boot, on purpose — see the comment
+at the top of `server/session.js`), so everyone re-logs-in after a deploy.
+
+This is intentionally the simplest mechanism that actually works, not a
+per-user system: it stops a stranger on the internet from reading live bin
+data or issuing commands, but it does not distinguish *which* team member
+did something, and logging out only clears the browser's cookie — a copied
+token stays valid until it naturally expires. See `OVERNIGHT_SUMMARY.md` for
+what that means if a pilot customer specifically asks about the "5 named
+users" language in the pilot agreement template.
 
 ## Storage
 
@@ -173,6 +212,7 @@ its `-wal` / `-shm` sidecars).
 
 - React 18 + Vite (frontend)
 - Express + `ws` (backend: REST, WebSocket push)
+- `cors` + `express-rate-limit` (origin allowlist, per-route rate limits)
 - SQLite via `node:sqlite`, `better-sqlite3` as a fallback
 - Recharts (fill-level history charts)
 - Leaflet + CARTO basemap (map view — free tiles, no API key)
@@ -190,10 +230,20 @@ added as a second one without duplicating validation, dedup or persistence.
 
 Honest list of what a production deployment still needs:
 
-- **Only `/api/uplink` is authenticated.** Provisioning, deletion and the
-  dashboard itself are open to anyone who can reach the port. Fine on
-  localhost or behind a VPN; not fine on a public address. Operator auth is
-  the next thing to build.
+- **Dashboard auth is one shared password, not named accounts.** Every
+  operator uses the same `BINSIGHT_DASHBOARD_SECRET`; there's no per-user
+  identity, no audit trail of who did what, and no way to revoke one
+  person's access without changing the password for everyone. Real per-user
+  accounts are the next thing to build if that distinction ever matters to a
+  customer (see the pilot agreement's "5 named users" language).
+- **Logout doesn't revoke a session early.** Session tokens are stateless
+  (self-verifying, not looked up server-side), so a copied cookie stays
+  valid until its 12h expiry even after the browser that issued it logs out.
+- **No `trust proxy` configuration.** If this ever runs behind a reverse
+  proxy or load balancer that terminates TLS, `app.set('trust proxy', ...)`
+  needs a specific hop count (not `true`) for rate limiting and the
+  session cookie's `Secure` flag to see the real client IP/protocol. Not
+  configured because no such deployment exists yet — see `server/index.js`.
 - **`fCnt` dedup doesn't handle rejoins.** A device that rejoins the network
   restarts its frame counter at 0 and would collide with its own stored
   readings. Fix is a per-device session counter — see the note in

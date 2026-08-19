@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BinSense — LoRaWAN fill sensors for facility waste bins</title>
+  <meta name="description" content="A battery-powered ultrasonic sensor that mounts inside any bin, reports fill level over LoRaWAN every 30 minutes, and ranks pickups by urgency. $100/sensor, $10/month. Free 30-day pilots for Canadian universities, malls, venues, and hospitals." />
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- Fixed background texture — a blueprint/graph-paper grid that runs the
+       full height of the page, giving every section some depth instead of
+       flat solid color. Pure decoration, aria-hidden. -->
+  <svg class="bg-texture" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <pattern id="minorgrid" width="24" height="24" patternUnits="userSpaceOnUse">
+        <path d="M24,0 L0,0 L0,24" fill="none" stroke="currentColor" stroke-width="1" />
+      </pattern>
+      <pattern id="majorgrid" width="120" height="120" patternUnits="userSpaceOnUse">
+        <rect width="120" height="120" fill="url(#minorgrid)" />
+        <path d="M120,0 L0,0 L0,120" fill="none" stroke="currentColor" stroke-width="1.5" />
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#majorgrid)" />
+  </svg>
+
+  <header class="nav">
+    <a class="nav-mark" href="#top">
+      <span class="nav-mark-glyph" aria-hidden="true"></span>
+      BinSense
+    </a>
+    <p class="nav-status mono" aria-hidden="true"><span class="nav-status-dot"></span>SENSOR NETWORK · MONITORING</p>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#problem">Problem</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#pilot">Pilot</a>
+    </nav>
+    <a class="btn btn-primary nav-cta" href="#pilot" data-spring>Request a pilot</a>
+  </header>
+
+  <main id="main">
+
+    <!-- ============================= HERO ============================= -->
+    <section class="hero" id="top">
+      <!-- Instrument bleeds past the text column's edge toward the viewport
+           edge — deliberately not a boxed card matched to the text column's
+           height. That symmetric two-column split was the actual problem,
+           not the illustration inside it. -->
+      <div class="hero-visual" data-hero aria-hidden="false">
+        <svg class="instrument" viewBox="0 0 260 340" role="img" aria-label="Diagram of a fill-level sensor mounted at the top of a bin, reading a rising fill level">
+          <defs>
+            <clipPath id="binClip">
+              <path d="M95,30 L165,30 L160,310 L100,310 Z" />
+            </clipPath>
+            <linearGradient id="fillGrad" x1="0" y1="1" x2="0" y2="0">
+              <stop offset="0%" stop-color="var(--steel)" />
+              <stop offset="55%" stop-color="var(--steel)" />
+              <stop offset="100%" stop-color="var(--signal)" />
+            </linearGradient>
+          </defs>
+
+          <!-- baseline, drafting-style -->
+          <line class="baseline" x1="75" y1="310" x2="185" y2="310" />
+
+          <!-- bin outline — narrow and tall, nearly parallel sides. An
+               earlier wider/shorter taper read as a drinking cup, not a
+               measuring instrument; this is deliberately closer to a
+               graduated cylinder, which is closer to what it actually is.
+               Sharp corners (not rounded) to read as a technical drawing
+               rather than a soft UI card. -->
+          <path class="bin-outline" d="M95,30 L165,30 L160,310 L100,310 Z" />
+
+          <!-- fill, clipped to the bin's trapezoid so it reads as material inside the vessel -->
+          <g clip-path="url(#binClip)">
+            <rect id="instrumentFill" class="instrument-fill" x="90" y="308" width="80" height="2" fill="url(#fillGrad)" />
+            <line id="instrumentSurface" class="instrument-surface" x1="90" y1="308" x2="170" y2="308" />
+          </g>
+
+          <!-- threshold marker -->
+          <g class="threshold-mark">
+            <line x1="80" y1="128" x2="180" y2="128" />
+            <text x="189" y="132" class="mono">THRESHOLD</text>
+          </g>
+
+          <!-- tick marks — one consistent column, not following the taper -->
+          <g class="ticks">
+            <line x1="172" y1="30" x2="184" y2="30" /><text x="189" y="34" class="mono">100</text>
+            <line x1="172" y1="100" x2="184" y2="100" /><text x="189" y="104" class="mono">75</text>
+            <line x1="172" y1="170" x2="184" y2="170" /><text x="189" y="174" class="mono">50</text>
+            <line x1="172" y1="240" x2="184" y2="240" /><text x="189" y="244" class="mono">25</text>
+            <line x1="172" y1="310" x2="184" y2="310" /><text x="189" y="314" class="mono">0</text>
+          </g>
+
+          <!-- sensor unit, mounted at the bin's lid, with continuous sonar
+               pulses — the product's actual mechanism, not decoration -->
+          <g class="sensor-unit">
+            <rect x="110" y="10" width="40" height="18" rx="2" />
+            <circle cx="130" cy="28" r="2.4" />
+          </g>
+          <!-- cx/cy set directly (not a parent translate + transform-origin:
+               center) — GSAP's SVG transform handling needs svgOrigin/explicit
+               coordinates to scale correctly; relying on the CSS keyword
+               center here computed wildly wrong positions in practice. -->
+          <g class="sonar">
+            <circle class="sonar-ring" cx="130" cy="29" r="9" />
+            <circle class="sonar-ring" cx="130" cy="29" r="9" />
+            <circle class="sonar-ring" cx="130" cy="29" r="9" />
+          </g>
+        </svg>
+
+        <div class="readout" role="status" aria-live="polite">
+          <p class="readout-label mono">FILL LEVEL</p>
+          <p class="readout-value mono" id="gaugeValue">04%</p>
+          <p class="readout-sub mono" id="gaugeState">NOMINAL</p>
+        </div>
+
+        <p class="gauge-caption">Illustrative — one sensor's reading over a collection cycle, not live data.</p>
+      </div>
+
+      <div class="hero-copy">
+        <p class="eyebrow" data-hero>LoRaWAN fill sensors</p>
+        <h1 data-split-text>Stop emptying bins that aren't full.</h1>
+        <p class="hero-lead" data-hero>
+          A sensor that mounts inside any bin, reports its fill level over
+          LoRaWAN every 30 minutes, and feeds a dashboard that ranks pickups
+          by urgency — so your crew empties the bins that actually need it.
+        </p>
+        <div class="hero-actions" data-hero>
+          <a class="btn btn-primary" href="#pilot" data-spring>Request a free 30-day pilot →</a>
+          <p class="hero-price">
+            <span class="hero-price-figure" data-count-to="100" data-prefix="$">$0</span><span class="hero-price-unit">/sensor, once</span>
+            <span class="hero-price-sep">·</span>
+            <span class="hero-price-figure" data-count-to="10" data-prefix="$">$0</span><span class="hero-price-unit">/sensor, per month</span>
+          </p>
+        </div>
+
+        <!-- Restates facts already established above in a compact spec-row
+             format — no new claims, just a denser, on-brand presentation
+             of them (the datasheet identity applied to the hero itself). -->
+        <dl class="hero-specs mono" data-hero>
+          <div><dt>Sensing</dt><dd>Ultrasonic, battery-powered</dd></div>
+          <div><dt>Radio</dt><dd>LoRaWAN — long range, low power</dd></div>
+          <div><dt>Reports</dt><dd>Every 30 min</dd></div>
+          <div><dt>Install</dt><dd>Mounts in any existing bin</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- ============================= PROBLEM ============================= -->
+    <section class="section" id="problem" data-reveal>
+      <p class="eyebrow" data-split-text>The problem</p>
+      <h2 data-split-text>Fixed schedules don't know how full a bin is.</h2>
+      <p class="section-lead">
+        Cleaning crews at malls, universities, and venues empty every can on
+        the same schedule, whether it's overflowing or barely used. That
+        means wasted labor on bins that didn't need a pickup — and overflow
+        on the ones that did.
+      </p>
+
+      <div class="compare" data-reveal-group>
+        <div class="compare-card" data-reveal-item data-tilt>
+          <p class="compare-kicker mono">TODAY</p>
+          <p class="compare-title">Scheduled rounds</p>
+          <p class="compare-body">Every bin gets a pickup on the same clock — full or empty, it doesn't matter.</p>
+          <div class="compare-bars" aria-hidden="true">
+            <span class="compare-bar" style="--h:30%"></span>
+            <span class="compare-bar" style="--h:95%"></span>
+            <span class="compare-bar" style="--h:55%"></span>
+            <span class="compare-bar" style="--h:80%"></span>
+            <span class="compare-bar" style="--h:20%"></span>
+          </div>
+          <p class="compare-foot mono">EVERY BIN VISITED — REGARDLESS OF FILL</p>
+        </div>
+        <div class="compare-card compare-card--accent" data-reveal-item data-tilt>
+          <p class="compare-kicker mono">WITH BINSENSE</p>
+          <p class="compare-title">Fill-driven routing</p>
+          <p class="compare-body">Your crew sees actual fill level, ranked worst-first, and skips the bins that don't need them yet.</p>
+          <div class="compare-bars" aria-hidden="true">
+            <span class="compare-bar compare-bar--skip" style="--h:30%"></span>
+            <span class="compare-bar compare-bar--hit" style="--h:95%"></span>
+            <span class="compare-bar compare-bar--skip" style="--h:55%"></span>
+            <span class="compare-bar compare-bar--hit" style="--h:80%"></span>
+            <span class="compare-bar compare-bar--skip" style="--h:20%"></span>
+          </div>
+          <p class="compare-foot mono">ONLY THE BINS THAT NEED IT</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================= HOW IT WORKS ============================= -->
+    <section class="section" id="how-it-works" data-reveal>
+      <p class="eyebrow" data-split-text>How it works</p>
+      <h2 data-split-text>One sensor. Three steps.</h2>
+
+      <div class="steps-wrap">
+        <ol class="steps" data-reveal-group>
+          <li class="step" data-reveal-item>
+            <span class="step-progress" aria-hidden="true"></span>
+            <span class="step-num mono">01</span>
+            <p class="step-title">Mounts inside any bin</p>
+            <p class="step-body">Battery-powered ultrasonic sensor. No rewiring, no new bin to buy — it goes inside the one you already have.</p>
+          </li>
+          <li class="step" data-reveal-item>
+            <span class="step-progress" aria-hidden="true"></span>
+            <span class="step-num mono">02</span>
+            <p class="step-title">Reports every 30 minutes</p>
+            <p class="step-body">Sends its fill level over LoRaWAN — long-range, low-power radio. No WiFi, no cellular plan, no gateway wiring near the bin.</p>
+          </li>
+          <li class="step" data-reveal-item>
+            <span class="step-progress" aria-hidden="true"></span>
+            <span class="step-num mono">03</span>
+            <p class="step-title">Dashboard ranks by urgency</p>
+            <p class="step-body">Your crew opens one list, worst bin first — not a fixed route that treats every can the same.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ============================= DIFFERENTIATION ============================= -->
+    <section class="section" id="compare-competitors" data-reveal>
+      <p class="eyebrow" data-split-text>Why not—</p>
+      <h2 data-split-text>Built for a facility, not a city.</h2>
+      <p class="section-note section-note--top">Tap a comparison.</p>
+
+      <div class="vs-grid" data-reveal-group data-flip-group>
+        <article class="vs-card vs-card--active" data-reveal-item data-flip-id="bigbelly">
+          <p class="vs-name mono">VS. BIGBELLY</p>
+          <p class="vs-body">Bigbelly replaces the whole bin. BinSense mounts inside the one you already have — cheaper to deploy, and live in a day instead of a procurement cycle.</p>
+          <p class="vs-stat mono"><span data-count-to="4000" data-prefix="$">$0</span><small>/unit vs BinSense $100</small></p>
+        </article>
+        <article class="vs-card" data-reveal-item data-flip-id="sensoneo">
+          <p class="vs-name mono">VS. SENSONEO / ENEVO</p>
+          <p class="vs-body">Sensoneo and Enevo are built for municipal and hauler-scale contracts. BinSense sells directly to your facility's ops manager — no RFP, no city council.</p>
+          <p class="vs-stat mono">SALES CYCLE<small>municipal RFP vs. direct signup</small></p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============================= PRICING ============================= -->
+    <section class="section" id="pricing" data-reveal>
+      <p class="eyebrow" data-split-text>Pricing</p>
+      <h2 data-split-text>Simple, upfront pricing.</h2>
+
+      <div class="pricing-grid" data-reveal-group>
+        <div class="price-card" data-reveal-item data-tilt>
+          <p class="price-figure mono" data-count-to="100" data-prefix="$">$0</p>
+          <p class="price-unit">per sensor, one-time</p>
+        </div>
+        <div class="price-card" data-reveal-item data-tilt>
+          <p class="price-figure mono" data-count-to="10" data-prefix="$">$0</p>
+          <p class="price-unit">per sensor, per month</p>
+        </div>
+      </div>
+      <p class="section-note">No per-bin installation fee. No contract to start — the first 30 days are free.</p>
+    </section>
+
+    <!-- ============================= STAGE / HONESTY ============================= -->
+    <section class="section section--stage" id="about" data-reveal>
+      <p class="eyebrow" data-split-text>Where we are</p>
+      <h2 data-split-text>Early, and upfront about it.</h2>
+      <p class="section-lead">
+        BinSense is built by two Grade 11 students in Mississauga, Ontario.
+        We have a real, working hardware prototype — not a mockup — and
+        we're currently piloting with Canadian universities, malls, venues,
+        and hospitals. No paid customers yet. We'd rather tell you that
+        directly than have you find out later.
+      </p>
+    </section>
+
+    <!-- ============================= PILOT / CTA ============================= -->
+    <section class="section section--cta" id="pilot" data-reveal>
+      <p class="eyebrow" data-split-text>Get started</p>
+      <h2 data-split-text>Try it free for 30 days.</h2>
+      <p class="section-lead">
+        Free 30-day pilots for Canadian universities, malls, venues, and
+        hospitals. Tell us about your site and we'll get a sensor to you.
+      </p>
+
+      <!--
+        No backend for this static site. The form assembles a mailto: link
+        from the fields below and hands off to the visitor's mail client —
+        real behavior, not a fake "submitted!" success state with nothing
+        behind it.
+
+        pilot@binsense.example is a PLACEHOLDER (the .example TLD is
+        reserved by RFC 2606 and never resolves) — swap in the real pilot
+        inbox before this site goes live. Flagged in OVERNIGHT_SUMMARY.md.
+      -->
+      <form class="pilot-form" id="pilotForm" data-reveal-item>
+        <div class="field">
+          <label for="name">Name</label>
+          <input type="text" id="name" name="name" required autocomplete="name">
+        </div>
+        <div class="field">
+          <label for="org">Organization</label>
+          <input type="text" id="org" name="org" required autocomplete="organization">
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" required autocomplete="email">
+        </div>
+        <div class="field">
+          <label for="siteType">Site type</label>
+          <select id="siteType" name="siteType" required>
+            <option value="" disabled selected>Choose one</option>
+            <option value="University">University</option>
+            <option value="Mall">Mall</option>
+            <option value="Venue">Venue</option>
+            <option value="Hospital">Hospital</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="field field--wide">
+          <label for="message">A bit about your site (optional)</label>
+          <textarea id="message" name="message" rows="3"></textarea>
+        </div>
+        <button class="btn btn-primary field--wide" type="submit" data-spring>Request a free 30-day pilot →</button>
+        <p class="form-note">Opens your email client with these details filled in.</p>
+      </form>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer-mark">BinSense</div>
+    <p>Mississauga, Ontario, Canada</p>
+  </footer>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

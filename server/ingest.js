@@ -7,18 +7,57 @@
 // second transport is a thin adapter that parses its own message envelope and
 // calls this — not a second copy of these rules that drifts out of sync.
 //
-// A future MQTT subscriber is roughly:
+// IMPORTANT — this is not yet true of the HTTP route in server/index.js:
+// POST /api/uplink today expects payload.deviceId etc. directly at the top
+// level (see receiveUplink()'s own doc comment below), which is the
+// simulator's shape and this repo's own convention, NOT what a real network
+// server actually sends. A real The Things Stack v3 webhook — MQTT and HTTP
+// both deliver the identical JSON envelope, only the transport differs —
+// looks like this instead (verified against thethingsindustries.com/docs,
+// Aug 2026):
 //
-//   client.on('message', (topic, buf) => {
-//     const msg = JSON.parse(buf)
-//     const result = receiveUplink({
-//       deviceId: msg.end_device_ids.device_id,
-//       fCnt: msg.uplink_message.f_cnt,
-//       deviceTime: msg.uplink_message.settings.time,
-//       ...msg.uplink_message.decoded_payload,
-//     }, { source: 'mqtt' })
-//     if (result.status === 'accepted') broadcastBin(result.bin)
-//   })
+//   {
+//     "end_device_ids": { "device_id": "...", "dev_eui": "...", ... },
+//     "received_at": "2026-...Z",              // network server receipt time
+//     "uplink_message": {
+//       "f_cnt": 41,
+//       "f_port": 1,
+//       "frm_payload": "gkHe",                 // raw bytes, base64 — RAW, not the reading
+//       "decoded_payload": { ... },            // only present if a payload
+//                                               // formatter is configured; shape
+//                                               // is whatever that formatter emits
+//       "rx_metadata": [ { "gateway_ids": {...}, "time": "...", "rssi": -35, ... } ],
+//       "settings": { "data_rate": {...}, "coding_rate": "4/6", "frequency": "868300000" }
+//     }
+//   }
+//
+// So an adapter — for the HTTP webhook or a future MQTT subscriber, same
+// translation either way — is roughly:
+//
+//   const result = receiveUplink({
+//     deviceId: msg.end_device_ids.device_id,
+//     fCnt: msg.uplink_message.f_cnt,
+//     deviceTime: msg.uplink_message.decoded_payload?.deviceTime ?? null,
+//     ...msg.uplink_message.decoded_payload,
+//   }, { source: 'http' })
+//
+// Two things that adapter depends on, neither of which exists yet:
+//   1. A payload formatter configured on the network server (JS
+//      decodeUplink(), written against this sensor's actual byte layout)
+//      that turns frm_payload's raw bytes into decoded_payload fields named
+//      to match what receiveUplink() expects — fillPercentage,
+//      batteryPercentage. Nothing here decodes raw LoRaWAN bytes; the whole
+//      pipeline assumes that already happened upstream. There's no
+//      device-clock field at the envelope level either (settings has no
+//      `time` — that was wrong in an earlier version of this comment; the
+//      only timestamps available are received_at and rx_metadata[].time,
+//      both receipt-side, not the device's). A device-side deviceTime, if
+//      wanted, has to be something the sensor puts in its own payload bytes
+//      for the formatter to decode.
+//   2. This translation actually wired into a route. Not done tonight —
+//      see OVERNIGHT_SUMMARY.md Task 2 for why (no real hardware byte
+//      format to write a formatter against yet, so wiring this in now would
+//      mean guessing at a decode step that doesn't exist).
 //
 // Authentication is deliberately not here: it's transport-shaped. HTTP proves
 // itself with a shared-secret header (server/auth.js); MQTT would prove itself
@@ -33,6 +72,12 @@ import * as store from './store.js'
 // receipt time rather than throwing the reading away over a bad RTC.
 const EARLIEST_PLAUSIBLE_TIME = Date.parse('2020-01-01T00:00:00Z')
 const MAX_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000
+
+// Real device serials are a few dozen characters at most (LoRaWAN DevEUIs are
+// 16 hex chars). This isn't a format constraint — hardware varies — just a
+// backstop against something absurd landing in the bins table via the one
+// endpoint that's reachable by anyone who knows the shared secret.
+const MAX_DEVICE_ID_LENGTH = 128
 
 function invalid(error) {
   return { status: 'invalid', error }
@@ -107,6 +152,9 @@ export function receiveUplink(payload = {}, { source = 'http' } = {}) {
 
   const deviceId = String(payload.deviceId ?? '').trim()
   if (!deviceId) return invalid('deviceId is required')
+  if (deviceId.length > MAX_DEVICE_ID_LENGTH) {
+    return invalid(`deviceId must be ${MAX_DEVICE_ID_LENGTH} characters or fewer`)
+  }
 
   const fill = percentage(payload.fillPercentage, 'fillPercentage')
   if (fill.error) return invalid(fill.error)

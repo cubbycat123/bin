@@ -1,6 +1,7 @@
 import { BRAND } from '../config'
 import { cx } from '../utils'
-import { Logo, IconGrid, IconMapPin, IconBell, IconTruck, IconClipboard } from '../icons'
+import { Logo, IconGrid, IconMapPin, IconBell, IconTruck, IconClipboard, IconX } from '../icons'
+import { dataSource } from '../dataSource'
 
 const NAV = [
   { id: 'dashboard', label: 'Dashboard', Icon: IconGrid },
@@ -57,6 +58,10 @@ export default function Sidebar({ view, onNavigate, alertCount, connection, onOp
           <span className={cx('pulse-dot', feed.modifier && `pulse-dot--${feed.modifier}`)} />
           <span className="nav-label">{feed.label}</span>
         </div>
+        <button className="nav-item" onClick={() => dataSource.logout()} title="Log out">
+          <IconX />
+          <span className="nav-label">Log out</span>
+        </button>
       </div>
     </aside>
   )

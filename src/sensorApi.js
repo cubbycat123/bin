@@ -152,7 +152,15 @@ function ensureConnected() {
 }
 
 async function request(url, options) {
-  const res = await fetch(url, options)
+  let res
+  try {
+    res = await fetch(url, options)
+  } catch {
+    // fetch only rejects when no response came back at all (offline, server
+    // down, request cancelled). The browser's own text for that is "Failed to
+    // fetch", which means nothing to the person who just tapped a button.
+    throw new Error("Can't reach the server. Check your connection and try again.")
+  }
   // A session can expire mid-use (12h TTL, or the server restarted — see
   // server/session.js). Flip to the login gate rather than surfacing this as
   // just another failed request.
@@ -173,11 +181,12 @@ async function request(url, options) {
   return res.status === 204 ? null : res.json()
 }
 
-const postJson = (url, body) =>
+const postJson = (url, body, extra) =>
   request(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    ...extra,
   })
 
 export const sensorApi = {
@@ -223,7 +232,10 @@ export const sensorApi = {
   },
 
   markCollected(id) {
-    return postJson(`/api/bins/${encodeURIComponent(id)}/collect`, {})
+    // keepalive lets the request outlive the page: the crew worklist saves
+    // pending taps as the tab is hidden or closed, and without it the browser
+    // can cancel the request mid-flight.
+    return postJson(`/api/bins/${encodeURIComponent(id)}/collect`, {}, { keepalive: true })
   },
 
   /** Try the shared dashboard password. Returns true on success. */

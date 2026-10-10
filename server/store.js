@@ -137,7 +137,7 @@ export function getHistory(id, { days = 30 } = {}) {
 
   const rows = db
     .prepare(
-      `SELECT fill_percentage, battery_percentage, received_at, device_time
+      `SELECT fill_percentage, battery_percentage, received_at, device_time, source
          FROM readings
         WHERE bin_id = $id
           AND fill_percentage IS NOT NULL
@@ -155,6 +155,10 @@ export function getHistory(id, { days = 30 } = {}) {
     deviceTime: r.device_time ?? null,
     fillPercentage: r.fill_percentage,
     batteryPercentage: r.battery_percentage,
+    // 'uplink' (the sensor said so) or 'collection' (a person marked the bin
+    // emptied). Lets the UI tell a real pickup from a sensor reading that
+    // merely dropped.
+    source: r.source,
   }))
 }
 

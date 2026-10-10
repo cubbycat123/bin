@@ -27,6 +27,22 @@ export default function App({ onOpenWorklist }) {
   const [selectedId, setSelectedId] = useState(null)
   const [showAdd, setShowAdd] = useState(false)
   const [showSimulate, setShowSimulate] = useState(false)
+  const [actionError, setActionError] = useState(null)
+
+  // "Mark emptied" and "Remove" go to the server and can fail. Without this the
+  // button looks like it did nothing and the rejection goes unhandled.
+  // Resolves to whether the server accepted it.
+  const attempt = (promise, what) =>
+    promise.then(
+      () => {
+        setActionError(null)
+        return true
+      },
+      (err) => {
+        setActionError(`${what} failed. ${err.message}`)
+        return false
+      },
+    )
 
   useEffect(() => dataSource.subscribe(setBins), [])
   useEffect(() => dataSource.subscribeStatus(setStatus), [])
@@ -74,7 +90,7 @@ export default function App({ onOpenWorklist }) {
                   bins={bins}
                   onSelect={setSelectedId}
                   onLocate={locate}
-                  onCollect={(id) => dataSource.markCollected(id)}
+                  onCollect={(id) => attempt(dataSource.markCollected(id), 'Marking the bin emptied')}
                 />
               )}
               {view === 'route' && <RoutePanel bins={bins} onSelect={setSelectedId} />}
@@ -87,14 +103,24 @@ export default function App({ onOpenWorklist }) {
         <BinDetail
           bin={selected}
           onClose={() => setSelectedId(null)}
-          onCollect={() => dataSource.markCollected(selected.id)}
+          onCollect={() => attempt(dataSource.markCollected(selected.id), 'Marking the bin emptied')}
           onRemove={() => {
             if (window.confirm(`Remove "${selected.name}" from the network?`)) {
-              dataSource.removeBin(selected.id)
-              setSelectedId(null)
+              // Close the panel only once the server agrees; if it refuses,
+              // the bin is still there and the panel should say so.
+              attempt(dataSource.removeBin(selected.id), 'Removing the bin').then((ok) => {
+                if (ok) setSelectedId(null)
+              })
             }
           }}
         />
+      )}
+
+      {actionError && (
+        <div className="action-error" role="alert">
+          <span>{actionError}</span>
+          <button onClick={() => setActionError(null)}>Dismiss</button>
+        </div>
       )}
 
       {showSimulate && (

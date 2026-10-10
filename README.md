@@ -11,7 +11,10 @@ There are two views on the same data:
 - `/worklist` — a mobile one-handed worklist for custodial crews: bins over
   the attention threshold, worst first, with a one-tap "Mark emptied" button
   and a few seconds of undo. Reachable via "Crew worklist" in the sidebar;
-  in-app navigation keeps both views on the same live connection.
+  in-app navigation keeps both views on the same live connection. A tap is
+  sent as soon as the page is hidden or left (it doesn't wait out the undo
+  window), and a failed save brings the bin back with an error and a retry.
+  Bins whose sensors are offline aren't ranked; the list names them instead.
 
 ## How data gets in
 
@@ -189,7 +192,7 @@ is the only loss signal an unacknowledged Class A uplink gives you.
 | `POST` | `/api/logout` | — | Clear the session cookie. |
 | `GET` | `/api/session` | session | 200 if the session is still valid, 401 if not. The dashboard calls this when its live connection drops, to tell "server down" from "logged out". |
 | `GET` | `/api/bins` | session | Fleet snapshot (no history). |
-| `GET` | `/api/bins/:id/history?days=30` | session | One bin's readings. |
+| `GET` | `/api/bins/:id/history?days=30` | session | One bin's readings. Each carries `source`: `uplink` or `collection` (a "Mark emptied" tap), which is what the detail panel counts as pickups. |
 | `POST` | `/api/bins` | session | Provision a bin/device. |
 | `DELETE` | `/api/bins/:id` | session | De-provision (drops its readings). |
 | `POST` | `/api/bins/:id/collect` | session | Mark emptied. |

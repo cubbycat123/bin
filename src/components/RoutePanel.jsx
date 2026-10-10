@@ -1,15 +1,14 @@
 import { useState } from 'react'
 import { StatusPill } from './bits'
 import { IconTruck } from '../icons'
-import { WARNING_THRESHOLD, DEPOT } from '../config'
+import { COLLECTION_THRESHOLD, DEPOT } from '../config'
+import { needsCollection } from '../status'
 import { nearestNeighbourOrder, haversineKm, cx } from '../utils'
 
 export default function RoutePanel({ bins, onSelect }) {
   const [mode, setMode] = useState('fill')
 
-  const stops = bins.filter(
-    (b) => b.status !== 'offline' && b.fillPercentage >= WARNING_THRESHOLD,
-  )
+  const stops = bins.filter(needsCollection)
   const ordered =
     mode === 'fill'
       ? [...stops].sort((a, b) => b.fillPercentage - a.fillPercentage)
@@ -51,7 +50,7 @@ export default function RoutePanel({ bins, onSelect }) {
       </div>
 
       {ordered.length === 0 ? (
-        <div className="empty-state">No bins above {WARNING_THRESHOLD}% — no pickups needed today.</div>
+        <div className="empty-state">No bins at {COLLECTION_THRESHOLD}% or above — no pickups needed today.</div>
       ) : (
         <ol className="route-list">
           {ordered.map((bin, i) => (

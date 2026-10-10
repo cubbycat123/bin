@@ -44,7 +44,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DIST_DIR = path.join(__dirname, '..', 'dist')
 const PORT = process.env.PORT || 8787
 const OFFLINE_SWEEP_MS = 60 * 1000
-const SIMULATION_INTERVAL_MS = 5 * 1000
+const SIMULATION_INTERVAL_MS = 60 * 1000
 const MAX_SIMULATED_BINS = 100
 
 // Refuses to boot if BINSIGHT_UPLINK_SECRET or BINSIGHT_DASHBOARD_SECRET is
@@ -156,6 +156,15 @@ app.post('/api/logout', (req, res) => {
   res.json({ status: 'ok' })
 })
 
+// "Is my session still good?" — a cheap probe for the frontend. A dropped
+// WebSocket can't say whether the server is down or the session ended (the
+// browser hides why an upgrade was refused), but a plain fetch can see a 401.
+// Sessions die on every server restart (the signing key is regenerated), so
+// without this the dashboard would sit "offline" until someone refreshed.
+app.get('/api/session', requireDashboardAuth, (req, res) => {
+  res.json({ status: 'ok' })
+})
+
 // --- REST API ---------------------------------------------------------
 //
 // Everything below reads or changes live bin data, so all of it sits behind
@@ -264,7 +273,13 @@ app.post('/api/uplink', uplinkLimiter, requireUplinkAuth, (req, res) => {
       // the SQLite transaction commits — so a crash here loses a notification,
       // not data. Reconnecting clients get the truth in their snapshot.
       broadcastBin(result.bin)
-      return res.json({ status: 'accepted', stale: result.stale, gap: result.gap, bin: result.bin })
+      return res.json({
+        status: 'accepted',
+        stale: result.stale,
+        gap: result.gap,
+        rejoined: result.rejoined,
+        bin: result.bin,
+      })
   }
 })
 

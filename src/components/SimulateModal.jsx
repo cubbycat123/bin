@@ -30,7 +30,7 @@ export default function SimulateModal({ onClose, onCreate }) {
           <button className="icon-btn" onClick={onClose} aria-label="Close"><IconX /></button>
         </header>
         <form className="modal-form" onSubmit={submit}>
-          <p>Choose how many demo bins to add. Their fill levels update automatically every 5 seconds while the app is running.</p>
+          <p>Choose how many demo bins to add. Their fill levels update automatically every minute while the app is running.</p>
           <label>
             Number of bins
             <input autoFocus type="number" min="1" max="50" step="1" required value={count}

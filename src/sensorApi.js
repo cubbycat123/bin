@@ -90,13 +90,33 @@ function connect() {
     // down. loadInitial()'s plain fetch() is what actually detects "not
     // logged in" via a real 401 response; this only avoids hammering a
     // socket that's going to keep failing the same way once that's known.
-    if (!unauthorized) setStatus({ connection: 'offline' })
+    if (!unauthorized) {
+      setStatus({ connection: 'offline' })
+      checkSession()
+    }
     clearTimeout(reconnectTimer)
     reconnectTimer = setTimeout(connect, unauthorized ? 15000 : reconnectDelay)
     reconnectDelay = Math.min(reconnectDelay * 2, 15000)
   }
 
   socket.onerror = () => socket.close()
+}
+
+// A closed socket doesn't say *why*: the server could be down, or the session
+// could have ended. Every server restart ends every session (the signing key is
+// regenerated at boot — see server/session.js), so without this check an open
+// dashboard would sit "offline" and retry forever instead of showing the login.
+// A plain fetch can see the 401 that the WebSocket API hides.
+async function checkSession() {
+  try {
+    const res = await fetch('/api/session')
+    if (res.status === 401) {
+      unauthorized = true
+      setStatus({ connection: 'unauthorized' })
+    }
+  } catch {
+    // Server unreachable — stay "offline"; the reconnect loop keeps trying.
+  }
 }
 
 async function loadInitial() {

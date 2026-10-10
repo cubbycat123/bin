@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 // Same data layer as the dashboard (see src/dataSource.js) so both views
 // always agree on bin state.
 import { dataSource } from '../dataSource'
-import { WARNING_THRESHOLD } from '../config'
+import { COLLECTION_THRESHOLD } from '../config'
+import { needsCollection } from '../status'
 import { IconCheck, IconChevronLeft, IconWifiOff, Logo } from '../icons'
 
 const UNDO_MS = 5000
@@ -41,7 +42,7 @@ export default function Worklist({ onBack }) {
 
   const pendingIds = new Set(pendings.map((p) => p.id))
   const rows = bins
-    .filter((b) => b.fillPercentage >= WARNING_THRESHOLD && !pendingIds.has(b.id))
+    .filter((b) => needsCollection(b) && !pendingIds.has(b.id))
     .sort((a, b) => b.fillPercentage - a.fillPercentage)
   const latest = pendings[pendings.length - 1]
 
@@ -90,7 +91,7 @@ export default function Worklist({ onBack }) {
             <IconCheck width={30} height={30} />
           </span>
           <p className="work-empty-title">Nothing needs attention right now</p>
-          <p className="work-empty-sub">Bins appear here automatically once they pass {WARNING_THRESHOLD}% full.</p>
+          <p className="work-empty-sub">Bins appear here automatically once they reach {COLLECTION_THRESHOLD}% full.</p>
         </div>
       ) : (
         <ul className="work-list">

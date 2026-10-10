@@ -74,8 +74,9 @@ db.exec(`
     battery_percentage REAL    NOT NULL DEFAULT 100,
     last_updated       INTEGER NOT NULL,  -- server clock, receipt of last uplink
     last_device_time   INTEGER,           -- device clock, if the device sent one
-    last_f_cnt         INTEGER,           -- highest LoRaWAN frame counter seen
-    is_offline         INTEGER NOT NULL DEFAULT 0,
+    last_f_cnt         INTEGER,           -- highest LoRaWAN frame counter seen this join session
+    join_session       INTEGER NOT NULL DEFAULT 0, -- bumped when the device rejoins and fCnt restarts
+    is_offline        INTEGER NOT NULL DEFAULT 0,
     is_simulated       INTEGER NOT NULL DEFAULT 0,
     created_at         INTEGER NOT NULL
   );
@@ -88,6 +89,7 @@ db.exec(`
     bin_id             TEXT    NOT NULL REFERENCES bins(id) ON DELETE CASCADE,
     device_id          TEXT    NOT NULL,
     f_cnt              INTEGER,           -- LoRaWAN frame counter, NULL if unknown
+    join_session       INTEGER NOT NULL DEFAULT 0, -- which join session f_cnt belongs to
     fill_percentage    REAL,
     battery_percentage REAL,
     received_at        INTEGER NOT NULL,  -- server clock
@@ -98,18 +100,8 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_readings_bin_time
     ON readings(bin_id, COALESCE(device_time, received_at));
 
-  -- Idempotency backstop. A LoRaWAN network server retries a webhook it
-  -- didn't get a 2xx for, so the same (device, frame counter) pair can arrive
-  -- several times; this index makes the second write a no-op even if two
-  -- retries race. Readings without a frame counter (NULL) are exempt — a
-  -- partial index doesn't constrain them, so manual test posts still work.
-  --
-  -- CAVEAT for real hardware: fCnt restarts at 0 when a device rejoins the
-  -- network, so a rejoined device would collide with its own old readings.
-  -- The fix is a per-device session counter bumped on a detected reset, added
-  -- to this index — worth doing before the first device is ever re-keyed.
-  CREATE UNIQUE INDEX IF NOT EXISTS idx_readings_dedup
-    ON readings(device_id, f_cnt) WHERE f_cnt IS NOT NULL;
+  -- (The idempotency index on readings is created below, after the
+  -- migrations, because it needs the join_session column to exist first.)
 
   -- Small key/value side table. Holds the bin-id counter so ids are never
   -- reused after a delete + restart.
@@ -124,6 +116,31 @@ db.exec(`
 if (!db.prepare('PRAGMA table_info(bins)').all().some((column) => column.name === 'is_simulated')) {
   db.exec('ALTER TABLE bins ADD COLUMN is_simulated INTEGER NOT NULL DEFAULT 0')
 }
+
+// join_session: databases created before the rejoin fix don't have it. Every
+// existing row belongs to session 0, which is exactly what DEFAULT 0 gives them.
+for (const table of ['bins', 'readings']) {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all()
+  if (!columns.some((column) => column.name === 'join_session')) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN join_session INTEGER NOT NULL DEFAULT 0`)
+  }
+}
+
+// Idempotency backstop. A LoRaWAN network server retries a webhook it didn't
+// get a 2xx for, so the same (device, frame counter) pair can arrive several
+// times; this index makes the second write a no-op even if two retries race.
+// Readings without a frame counter (NULL) are exempt — a partial index doesn't
+// constrain them, so manual test posts still work.
+//
+// join_session is part of the key because fCnt restarts at 0 whenever a device
+// rejoins the network (a battery swap does this). Without it the rejoined
+// device's frames would collide with its own old readings. store.js bumps the
+// session when it sees the counter jump backwards — see looksLikeRejoin().
+db.exec('DROP INDEX IF EXISTS idx_readings_dedup') // the pre-session version
+db.exec(`
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_readings_dedup_session
+    ON readings(device_id, join_session, f_cnt) WHERE f_cnt IS NOT NULL
+`)
 
 /**
  * Runs `fn` inside a single transaction and returns its result. IMMEDIATE

@@ -106,7 +106,7 @@ large deployment. See the [OpenFreeMap guide](https://openfreemap.org/quick_star
 Start the app with `npm run dev`, log in, click **Simulate bins**, enter how
 many demo bins to add (1–50), and click **Create simulations**. The bins appear
 around the Yorkdale area with different starting fill levels. They are clearly
-labelled Demo and update automatically every five seconds while the server is
+labelled Demo and update automatically every minute while the server is
 running. They stay saved after a restart. Simulation bins are separate from
 registered sensor bins; the timer only updates the former. To remove one,
 open its detail panel and use **Remove bin**.
@@ -187,6 +187,7 @@ is the only loss signal an unacknowledged Class A uplink gives you.
 | --- | --- | --- | --- |
 | `POST` | `/api/login` | — | Exchange the dashboard password for a session cookie. |
 | `POST` | `/api/logout` | — | Clear the session cookie. |
+| `GET` | `/api/session` | session | 200 if the session is still valid, 401 if not. The dashboard calls this when its live connection drops, to tell "server down" from "logged out". |
 | `GET` | `/api/bins` | session | Fleet snapshot (no history). |
 | `GET` | `/api/bins/:id/history?days=30` | session | One bin's readings. |
 | `POST` | `/api/bins` | session | Provision a bin/device. |
@@ -269,10 +270,14 @@ Honest list of what a production deployment still needs:
   needs a specific hop count (not `true`) for rate limiting and the
   session cookie's `Secure` flag to see the real client IP/protocol. Not
   configured because no such deployment exists yet — see `server/index.js`.
-- **`fCnt` dedup doesn't handle rejoins.** A device that rejoins the network
-  restarts its frame counter at 0 and would collide with its own stored
-  readings. Fix is a per-device session counter — see the note in
-  `server/db.js`.
+- **Rejoins are detected by a heuristic, not by the network.** A device that
+  rejoins (e.g. after a battery swap) restarts its frame counter. The server
+  starts a new join session when the counter drops by more than 10 frames after
+  at least 10 minutes of silence (`looksLikeRejoin` in `server/store.js`). A
+  device that rejoins after fewer than 10 frames isn't caught, but recovers on
+  its own once its counter passes the old value. The exact signal is the
+  `session_key_id` in a real TTN uplink — use that once the webhook adapter is
+  wired in.
 - **No retention policy.** `readings` grows forever. At ~30 uplinks/day/device
   that's fine for a long time, but it's not bounded.
 - **Sensor payloads are pre-decoded.** The endpoint expects

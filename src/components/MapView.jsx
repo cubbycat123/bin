@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 
-// CARTO "positron" — the muted light basemap. The map is a backdrop here:
-// tiles stay low-contrast so the markers are the most visible thing on it.
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
-const TILE_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+import { maplibreGL } from '@maplibre/maplibre-gl-leaflet'
+import { setWorkerUrl } from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import streetsStyle from '../maps/streetsStyle'
+
+setWorkerUrl(workerUrl)
 
 // Flat status-coloured chips carrying the reading itself, so a marker is
 // still readable with colour removed. Offline has no reading to show and is
@@ -30,8 +32,15 @@ export default function MapView({ bins, selectedId, onSelect }) {
 
   // create the map once
   useEffect(() => {
-    const map = L.map(containerRef.current, { zoomControl: true, attributionControl: true })
-    L.tileLayer(TILE_URL, { attribution: TILE_ATTRIBUTION, maxZoom: 19 }).addTo(map)
+    const map = L.map(containerRef.current, {
+      zoomControl: true,
+      attributionControl: true,
+      minZoom: 2,
+      maxZoom: 19,
+      maxBounds: [[-85, -Infinity], [85, Infinity]],
+      maxBoundsViscosity: 1,
+    })
+    maplibreGL({ style: streetsStyle }).addTo(map)
     mapRef.current = map
 
     const ro = new ResizeObserver(() => map.invalidateSize())
@@ -54,7 +63,7 @@ export default function MapView({ bins, selectedId, onSelect }) {
     map.setView(bounds.getCenter(), 13) // sane fallback view immediately
     const t = setTimeout(() => {
       map.invalidateSize()
-      map.fitBounds(bounds.pad(0.15))
+      map.fitBounds(bounds.pad(0.15), { maxZoom: 18 })
     }, 60)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps

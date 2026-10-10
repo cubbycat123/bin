@@ -76,6 +76,7 @@ db.exec(`
     last_device_time   INTEGER,           -- device clock, if the device sent one
     last_f_cnt         INTEGER,           -- highest LoRaWAN frame counter seen
     is_offline         INTEGER NOT NULL DEFAULT 0,
+    is_simulated       INTEGER NOT NULL DEFAULT 0,
     created_at         INTEGER NOT NULL
   );
 
@@ -117,6 +118,12 @@ db.exec(`
     value TEXT NOT NULL
   );
 `)
+
+// Existing installations need the flag too; only new databases get it from
+// CREATE TABLE above. Default false keeps every existing sensor real.
+if (!db.prepare('PRAGMA table_info(bins)').all().some((column) => column.name === 'is_simulated')) {
+  db.exec('ALTER TABLE bins ADD COLUMN is_simulated INTEGER NOT NULL DEFAULT 0')
+}
 
 /**
  * Runs `fn` inside a single transaction and returns its result. IMMEDIATE

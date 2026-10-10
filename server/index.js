@@ -44,6 +44,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DIST_DIR = path.join(__dirname, '..', 'dist')
 const PORT = process.env.PORT || 8787
 const OFFLINE_SWEEP_MS = 60 * 1000
+const SIMULATION_INTERVAL_MS = 5 * 1000
+const MAX_SIMULATED_BINS = 100
 
 // Refuses to boot if BINSIGHT_UPLINK_SECRET or BINSIGHT_DASHBOARD_SECRET is
 // missing — see server/auth.js and server/session.js.
@@ -165,6 +167,44 @@ app.get('/api/bins', requireDashboardAuth, (req, res) => {
   res.json(store.getBins())
 })
 
+// Demo bins use the same registry, reading history and WebSocket updates as
+// hardware bins. A dedicated database flag keeps the timer from ever
+// changing a real sensor's readings.
+app.post('/api/simulations', requireDashboardAuth, (req, res, next) => {
+  const count = Number(req.body?.count)
+  if (!Number.isInteger(count) || count < 1 || count > 50) {
+    return res.status(400).json({ error: 'Choose between 1 and 50 simulated bins.' })
+  }
+  const existing = store.getBins().filter((bin) => bin.simulated).length
+  if (existing + count > MAX_SIMULATED_BINS) {
+    return res.status(400).json({ error: `Maximum ${MAX_SIMULATED_BINS} simulated bins at once.` })
+  }
+  try {
+    const created = []
+    for (let i = 0; i < count; i++) {
+      const number = existing + i + 1
+      const bin = store.addBin({
+        name: `Demo bin ${number}`,
+        address: 'Yorkdale area · simulation',
+        type: 'Public bin',
+        network: 'Simulation',
+        lat: 43.725 + ((number * 37) % 17 - 8) * 0.0011,
+        lng: -79.452 + ((number * 23) % 17 - 8) * 0.0014,
+      }, { simulated: true })
+      const firstReading = receiveUplink({
+        deviceId: bin.deviceId,
+        fillPercentage: 8 + (number * 31) % 88,
+        batteryPercentage: 85 + (number * 7) % 16,
+      }, { source: 'simulation' })
+      created.push(firstReading.bin)
+      broadcastBin(firstReading.bin)
+    }
+    res.status(201).json({ created: created.length, bins: created })
+  } catch (err) {
+    next(err)
+  }
+})
+
 // History is its own endpoint rather than a field on every bin: it's the
 // largest thing we hold, it grows forever, and exactly one bin's worth is
 // ever on screen at a time.
@@ -261,6 +301,21 @@ app.use((err, req, res, next) => {
 setInterval(() => {
   for (const bin of store.sweepOffline()) broadcastBin(bin)
 }, OFFLINE_SWEEP_MS)
+
+setInterval(() => {
+  for (const bin of store.getBins()) {
+    if (!bin.simulated) continue
+    const fill = bin.fillPercentage >= 98
+      ? 4 + Math.random() * 8
+      : Math.min(100, bin.fillPercentage + 1.5 + Math.random() * 2.5)
+    const result = receiveUplink({
+      deviceId: bin.deviceId,
+      fillPercentage: Number(fill.toFixed(1)),
+      batteryPercentage: Math.max(1, Number((bin.batteryPercentage - 0.01).toFixed(1))),
+    }, { source: 'simulation' })
+    if (result.status === 'accepted') broadcastBin(result.bin)
+  }
+}, SIMULATION_INTERVAL_MS)
 
 httpServer.listen(PORT, () => {
   const count = store.getBins().length

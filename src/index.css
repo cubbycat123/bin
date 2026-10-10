@@ -380,6 +380,14 @@ button {
   color: var(--ink-2);
 }
 
+.topbar-actions,
+.fleet-empty-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
 /* ---------------- buttons ---------------- */
 
 .btn {
@@ -522,7 +530,7 @@ button {
 
 .fillbar-track {
   flex: 1;
-  height: 6px;
+  height: 8px;
   border-radius: 2px;
   background: var(--grey-100);
   border: 1px solid var(--line);
@@ -531,8 +539,6 @@ button {
 
 .fillbar-fill {
   height: 100%;
-  /* Width is a live measurement, so the transition is reporting a
-     state change, not decorating one. */
   transition: width 0.25s linear;
 }
 
@@ -639,6 +645,8 @@ button {
   border-color: var(--line-strong);
   background: var(--grey-25);
 }
+
+.demo-label { color: var(--faint); font-weight: 400; }
 
 .bin-card-top {
   display: flex;

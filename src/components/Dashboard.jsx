@@ -19,10 +19,10 @@ const SORTS = {
 
 function BinCard({ bin, onClick }) {
   return (
-    <button className={cx('bin-card', `edge--${bin.status}`)} onClick={onClick}>
+    <button className="bin-card" onClick={onClick}>
       <div className="bin-card-top">
         <div className="bin-card-id">
-          <span className="bin-name">{bin.name}</span>
+          <span className="bin-name">{bin.name}{bin.simulated && <span className="demo-label"> · Demo</span>}</span>
           <span className="bin-address">{bin.address}</span>
         </div>
         <StatusPill status={bin.status} />

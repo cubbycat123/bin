@@ -2,9 +2,8 @@
  * LIVE SENSOR DATA LAYER
  * ============================================================================
  * The app's only source of bin data, backed by the Express + WebSocket server
- * in server/. There is no simulated alternative: a bin exists here because a
- * device was provisioned for it, and its fill level moves because that device
- * reported a reading.
+ * in server/. It carries both real sensor readings and explicitly labelled
+ * simulation readings through the same API and WebSocket.
  *
  * Flow: server/index.js persists each uplink to SQLite, then pushes the one
  * bin that changed over the WebSocket. This module keeps a local cache in sync
@@ -146,6 +145,9 @@ async function request(url, options) {
       .json()
       .then((body) => body?.error)
       .catch(() => null)
+    if (url === '/api/simulations' && res.status === 404) {
+      throw new Error('The BinSight server needs a restart before simulations will work. Restart the app, then refresh this page.')
+    }
     throw new Error(detail || `${url} failed: ${res.status}`)
   }
   return res.status === 204 ? null : res.json()
@@ -190,6 +192,10 @@ export const sensorApi = {
 
   addBin(fields) {
     return postJson('/api/bins', fields)
+  },
+
+  createSimulations(count) {
+    return postJson('/api/simulations', { count })
   },
 
   removeBin(id) {

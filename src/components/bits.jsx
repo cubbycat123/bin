@@ -21,11 +21,15 @@ export function FillBar({ value, status, big }) {
   return (
     <div className={cx('fillbar', big && 'fillbar--big')}>
       <span className="fillbar-num">{pct}%</span>
-      <div className="fillbar-track">
-        <div
-          className={cx('fillbar-fill', `bg--${status}`)}
-          style={{ width: `${Math.max(2, pct)}%` }}
-        />
+      <div
+        className="fillbar-track"
+        role="progressbar"
+        aria-label="Bin fill level"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+      >
+        <div className={cx('fillbar-fill', `bg--${status}`)} style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
       </div>
     </div>
   )

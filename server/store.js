@@ -57,6 +57,7 @@ function toBin(row) {
     capacityLiters: row.capacity_liters,
     deviceId: row.device_id,
     network: row.network,
+    simulated: row.is_simulated === 1,
     fillPercentage: row.fill_percentage,
     batteryPercentage: row.battery_percentage,
     lastUpdated: row.last_updated,
@@ -146,7 +147,7 @@ function coordinate(value, name, limit) {
 }
 
 /** Provision a bin/device. Nothing may report until it exists here. */
-export function addBin(fields = {}) {
+export function addBin(fields = {}, { simulated = false } = {}) {
   const type = TYPES.includes(fields.type) ? fields.type : TYPES[0]
   const name = String(fields.name ?? '').trim() || 'New bin'
   const address = String(fields.address ?? '').trim() || '—'
@@ -172,11 +173,11 @@ export function addBin(fields = {}) {
     db.prepare(
       `INSERT INTO bins
          (id, name, address, lat, lng, type, capacity_liters, device_id, network,
-          fill_percentage, battery_percentage, last_updated, is_offline, created_at)
+          fill_percentage, battery_percentage, last_updated, is_offline, is_simulated, created_at)
        VALUES
          ($id, $name, $address, $lat, $lng, $type, $capacity, $deviceId, $network,
-          0, 100, $now, 0, $now)`,
-    ).run({ id, name, address, lat, lng, type, capacity, deviceId, network, now })
+          0, 100, $now, 0, $simulated, $now)`,
+    ).run({ id, name, address, lat, lng, type, capacity, deviceId, network, simulated: simulated ? 1 : 0, now })
 
     // No synthetic first reading: the chart stays empty until the device
     // actually reports, which is the honest thing for a sensor log to show.

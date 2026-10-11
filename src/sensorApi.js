@@ -2,9 +2,8 @@
  * LIVE SENSOR DATA LAYER
  * ============================================================================
  * The app's only source of bin data, backed by the Express + WebSocket server
- * in server/. There is no simulated alternative: a bin exists here because a
- * device was provisioned for it, and its fill level moves because that device
- * reported a reading.
+ * in server/. It carries both real sensor readings and explicitly labelled
+ * simulation readings through the same API and WebSocket.
  *
  * Flow: server/index.js persists each uplink to SQLite, then pushes the one
  * bin that changed over the WebSocket. This module keeps a local cache in sync
@@ -91,13 +90,33 @@ function connect() {
     // down. loadInitial()'s plain fetch() is what actually detects "not
     // logged in" via a real 401 response; this only avoids hammering a
     // socket that's going to keep failing the same way once that's known.
-    if (!unauthorized) setStatus({ connection: 'offline' })
+    if (!unauthorized) {
+      setStatus({ connection: 'offline' })
+      checkSession()
+    }
     clearTimeout(reconnectTimer)
     reconnectTimer = setTimeout(connect, unauthorized ? 15000 : reconnectDelay)
     reconnectDelay = Math.min(reconnectDelay * 2, 15000)
   }
 
   socket.onerror = () => socket.close()
+}
+
+// A closed socket doesn't say *why*: the server could be down, or the session
+// could have ended. Every server restart ends every session (the signing key is
+// regenerated at boot — see server/session.js), so without this check an open
+// dashboard would sit "offline" and retry forever instead of showing the login.
+// A plain fetch can see the 401 that the WebSocket API hides.
+async function checkSession() {
+  try {
+    const res = await fetch('/api/session')
+    if (res.status === 401) {
+      unauthorized = true
+      setStatus({ connection: 'unauthorized' })
+    }
+  } catch {
+    // Server unreachable — stay "offline"; the reconnect loop keeps trying.
+  }
 }
 
 async function loadInitial() {
@@ -133,7 +152,15 @@ function ensureConnected() {
 }
 
 async function request(url, options) {
-  const res = await fetch(url, options)
+  let res
+  try {
+    res = await fetch(url, options)
+  } catch {
+    // fetch only rejects when no response came back at all (offline, server
+    // down, request cancelled). The browser's own text for that is "Failed to
+    // fetch", which means nothing to the person who just tapped a button.
+    throw new Error("Can't reach the server. Check your connection and try again.")
+  }
   // A session can expire mid-use (12h TTL, or the server restarted — see
   // server/session.js). Flip to the login gate rather than surfacing this as
   // just another failed request.
@@ -146,16 +173,20 @@ async function request(url, options) {
       .json()
       .then((body) => body?.error)
       .catch(() => null)
+    if (url === '/api/simulations' && res.status === 404) {
+      throw new Error('The BinSight server needs a restart before simulations will work. Restart the app, then refresh this page.')
+    }
     throw new Error(detail || `${url} failed: ${res.status}`)
   }
   return res.status === 204 ? null : res.json()
 }
 
-const postJson = (url, body) =>
+const postJson = (url, body, extra) =>
   request(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    ...extra,
   })
 
 export const sensorApi = {
@@ -192,12 +223,19 @@ export const sensorApi = {
     return postJson('/api/bins', fields)
   },
 
+  createSimulations(count) {
+    return postJson('/api/simulations', { count })
+  },
+
   removeBin(id) {
     return request(`/api/bins/${encodeURIComponent(id)}`, { method: 'DELETE' })
   },
 
   markCollected(id) {
-    return postJson(`/api/bins/${encodeURIComponent(id)}/collect`, {})
+    // keepalive lets the request outlive the page: the crew worklist saves
+    // pending taps as the tab is hidden or closed, and without it the browser
+    // can cancel the request mid-flight.
+    return postJson(`/api/bins/${encodeURIComponent(id)}/collect`, {}, { keepalive: true })
   },
 
   /** Try the shared dashboard password. Returns true on success. */

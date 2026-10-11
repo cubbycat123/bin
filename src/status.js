@@ -5,6 +5,7 @@
 
 import {
   WARNING_THRESHOLD,
+  COLLECTION_THRESHOLD,
   FULL_THRESHOLD,
   OFFLINE_AFTER_MS,
   LOW_BATTERY_THRESHOLD,
@@ -15,6 +16,14 @@ export function deriveStatus(bin, now = Date.now()) {
   if (bin.fillPercentage > FULL_THRESHOLD) return 'full'
   if (bin.fillPercentage >= WARNING_THRESHOLD) return 'warning'
   return 'ok'
+}
+
+/** True if a bin belongs on the crew's route and worklist. One rule for both
+ * views so they can't disagree. An offline bin is excluded on purpose: its last
+ * reading may be days old, so sending a crew on that number is a guess — it
+ * shows up under Alerts as a sensor to check instead. */
+export function needsCollection(bin) {
+  return bin.status !== 'offline' && bin.fillPercentage >= COLLECTION_THRESHOLD
 }
 
 /** True if a bin needs a human to do something: collect it, check the

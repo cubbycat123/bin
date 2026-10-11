@@ -1,9 +1,9 @@
 # BinSight — smart waste monitoring (software MVP)
 
 A web app for IoT fill-level sensor monitoring: dashboard, live map, alerts,
-collection route, and per-bin history — driven entirely by real sensor
-uplinks. There is no demo mode and no fake data: the app starts empty and
-fills in as devices report.
+collection route, and per-bin history. Real devices report through the
+uplink endpoint. For a hardware-free preview, create a clearly marked
+simulated fleet from the dashboard; the app otherwise starts empty.
 
 There are two views on the same data:
 
@@ -11,7 +11,10 @@ There are two views on the same data:
 - `/worklist` — a mobile one-handed worklist for custodial crews: bins over
   the attention threshold, worst first, with a one-tap "Mark emptied" button
   and a few seconds of undo. Reachable via "Crew worklist" in the sidebar;
-  in-app navigation keeps both views on the same live connection.
+  in-app navigation keeps both views on the same live connection. A tap is
+  sent as soon as the page is hidden or left (it doesn't wait out the undo
+  window), and a failed save brings the bin back with an error and a retry.
+  Bins whose sensors are offline aren't ranked; the list names them instead.
 
 ## How data gets in
 
@@ -85,6 +88,31 @@ npm run server    # serves that build and the API from one process, on :8787
 These commands are identical on Windows, Mac, and Linux — the only
 platform-specific part is opening a terminal *in* the project folder (see
 above).
+
+## Map setup (free public map)
+
+The map uses [OpenFreeMap](https://openfreemap.org/) vector tiles from
+OpenStreetMap data. No map account or API key is required. Internet access
+and a WebGL-capable browser are needed to load the background.
+
+The local style in `src/maps/streetsStyle.js` keeps roads, street names,
+building outlines, and house numbers at close zoom where mapped. Business
+names, points of interest, transit icons, and generic place dots are omitted;
+bin markers remain interactive. City names appear only in the overview.
+
+Keep the OpenFreeMap/OpenMapTiles/OpenStreetMap attribution visible. The
+public service has no availability guarantee; reassess hosting before a
+large deployment. See the [OpenFreeMap guide](https://openfreemap.org/quick_start/).
+
+## Try a simulated fleet
+
+Start the app with `npm run dev`, log in, click **Simulate bins**, enter how
+many demo bins to add (1–50), and click **Create simulations**. The bins appear
+around the Yorkdale area with different starting fill levels. They are clearly
+labelled Demo and update automatically every minute while the server is
+running. They stay saved after a restart. Simulation bins are separate from
+registered sensor bins; the timer only updates the former. To remove one,
+open its detail panel and use **Remove bin**.
 
 ## Register a device and send a reading
 
@@ -162,8 +190,9 @@ is the only loss signal an unacknowledged Class A uplink gives you.
 | --- | --- | --- | --- |
 | `POST` | `/api/login` | — | Exchange the dashboard password for a session cookie. |
 | `POST` | `/api/logout` | — | Clear the session cookie. |
+| `GET` | `/api/session` | session | 200 if the session is still valid, 401 if not. The dashboard calls this when its live connection drops, to tell "server down" from "logged out". |
 | `GET` | `/api/bins` | session | Fleet snapshot (no history). |
-| `GET` | `/api/bins/:id/history?days=30` | session | One bin's readings. |
+| `GET` | `/api/bins/:id/history?days=30` | session | One bin's readings. Each carries `source`: `uplink` or `collection` (a "Mark emptied" tap), which is what the detail panel counts as pickups. |
 | `POST` | `/api/bins` | session | Provision a bin/device. |
 | `DELETE` | `/api/bins/:id` | session | De-provision (drops its readings). |
 | `POST` | `/api/bins/:id/collect` | session | Mark emptied. |
@@ -215,7 +244,7 @@ its `-wal` / `-shm` sidecars).
 - `cors` + `express-rate-limit` (origin allowlist, per-route rate limits)
 - SQLite via `node:sqlite`, `better-sqlite3` as a fallback
 - Recharts (fill-level history charts)
-- Leaflet + CARTO basemap (map view — free tiles, no API key)
+- Leaflet + MapLibre + OpenFreeMap basemap (map view — no API key; see Map setup)
 
 Business rules (status thresholds 50% / 85%, low-battery cutoff, offline
 timeout, brand name) live in `src/config.js`. Status derivation lives in
@@ -244,10 +273,14 @@ Honest list of what a production deployment still needs:
   needs a specific hop count (not `true`) for rate limiting and the
   session cookie's `Secure` flag to see the real client IP/protocol. Not
   configured because no such deployment exists yet — see `server/index.js`.
-- **`fCnt` dedup doesn't handle rejoins.** A device that rejoins the network
-  restarts its frame counter at 0 and would collide with its own stored
-  readings. Fix is a per-device session counter — see the note in
-  `server/db.js`.
+- **Rejoins are detected by a heuristic, not by the network.** A device that
+  rejoins (e.g. after a battery swap) restarts its frame counter. The server
+  starts a new join session when the counter drops by more than 10 frames after
+  at least 10 minutes of silence (`looksLikeRejoin` in `server/store.js`). A
+  device that rejoins after fewer than 10 frames isn't caught, but recovers on
+  its own once its counter passes the old value. The exact signal is the
+  `session_key_id` in a real TTN uplink — use that once the webhook adapter is
+  wired in.
 - **No retention policy.** `readings` grows forever. At ~30 uplinks/day/device
   that's fine for a long time, but it's not bounded.
 - **Sensor payloads are pre-decoded.** The endpoint expects

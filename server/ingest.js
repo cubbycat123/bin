@@ -204,6 +204,13 @@ function logResult(deviceId, source, result) {
     return
   }
 
+  if (result.rejoined) {
+    console.warn(
+      `${tag} frame counter restarted at ${result.bin.lastFCnt} — device rejoined the network ` +
+        '(battery swap or reset), starting a new session',
+    )
+  }
+
   // Frame counters are the only loss signal a LoRaWAN uplink gives us: Class A
   // devices transmit unacknowledged, so a reading that never arrives leaves no
   // trace except the hole it makes in the sequence. 41 -> 45 means three

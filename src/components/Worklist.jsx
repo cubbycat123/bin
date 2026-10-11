@@ -1,19 +1,38 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 // Same data layer as the dashboard (see src/dataSource.js) so both views
 // always agree on bin state.
 import { dataSource } from '../dataSource'
-import { WARNING_THRESHOLD } from '../config'
+import { COLLECTION_THRESHOLD } from '../config'
+import { needsCollection } from '../status'
 import { IconCheck, IconChevronLeft, IconWifiOff, Logo } from '../icons'
 
 const UNDO_MS = 5000
+const MAX_NAMED_OFFLINE = 5
+
+/** The shrinking bar under the undo toast. When an earlier tap is still ticking
+ * and becomes the toast again (after its successor is undone), the bar starts
+ * partway through so it shows the time that bin really has left. The offset is
+ * read once on mount: changing animation-delay on a running animation would
+ * make the bar jump on every re-render. */
+function UndoBar({ since }) {
+  const [elapsed] = useState(() => Math.min(UNDO_MS, Date.now() - since))
+  return <span className="work-toast-bar" style={{ animationDelay: `-${elapsed}ms` }} />
+}
 
 /**
  * Mobile worklist for custodial staff: every bin over the "needs attention"
  * threshold, worst first, with a big one-tap "Mark emptied" button.
  *
  * Marking is optimistic: the row disappears immediately and an Undo toast
- * shows for a few seconds; the collection is only committed to the data
- * layer when the undo window expires. Undo just cancels the pending commit.
+ * shows for a few seconds; the collection is only sent to the server when the
+ * undo window expires. Undo just cancels the pending send.
+ *
+ * Two things keep a tap from being lost:
+ *  - Leaving the page (tab hidden, closed, or navigating back) sends anything
+ *    still waiting out its undo window right away. A phone that locks mid-window
+ *    would otherwise drop the tap.
+ *  - If the send fails, the row comes back and a banner says why, with a retry.
+ *    The bin is never left looking handled when the server doesn't know.
  */
 export default function Worklist({ onBack }) {
   const [bins, setBins] = useState(() => dataSource.getBins())
@@ -21,29 +40,83 @@ export default function Worklist({ onBack }) {
   useEffect(() => dataSource.subscribe(setBins), [])
   useEffect(() => dataSource.subscribeStatus(setStatus), [])
 
-  const [pendings, setPendings] = useState([]) // { id, name, timer }
+  // A tapped bin is 'undo' (waiting out UNDO_MS) or 'saving' (request in
+  // flight). Its row stays hidden in both, so it can't flash back at its old
+  // fill level between the request finishing and the live update arriving.
+  const [pendings, setPendings] = useState([]) // { id, name, phase, at }
+  const [failures, setFailures] = useState([]) // { id, name, message }
+  const timers = useRef(new Map()) // id -> { timer, name }, undo windows still open
+
+  const save = useCallback((id, name) => {
+    const waiting = timers.current.get(id)
+    if (waiting) {
+      clearTimeout(waiting.timer)
+      timers.current.delete(id)
+    }
+    setPendings((p) =>
+      p.some((x) => x.id === id)
+        ? p.map((x) => (x.id === id ? { ...x, phase: 'saving' } : x))
+        : [...p, { id, name, phase: 'saving', at: Date.now() }],
+    )
+    dataSource.markCollected(id).then(
+      () => setPendings((p) => p.filter((x) => x.id !== id)),
+      (err) => {
+        setPendings((p) => p.filter((x) => x.id !== id))
+        setFailures((f) => [...f.filter((x) => x.id !== id), { id, name, message: err.message }])
+      },
+    )
+  }, [])
+
+  useEffect(() => {
+    const flush = () => {
+      for (const [id, { name }] of [...timers.current]) save(id, name)
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', flush)
+      flush() // leaving the worklist ends the undo window too
+    }
+  }, [save])
 
   const mark = (bin) => {
-    const timer = setTimeout(() => {
-      dataSource.markCollected(bin.id)
-      setPendings((p) => p.filter((x) => x.id !== bin.id))
-    }, UNDO_MS)
-    setPendings((p) => [...p, { id: bin.id, name: bin.name, timer }])
+    timers.current.set(bin.id, { name: bin.name, timer: setTimeout(() => save(bin.id, bin.name), UNDO_MS) })
+    setFailures((f) => f.filter((x) => x.id !== bin.id))
+    setPendings((p) => [...p, { id: bin.id, name: bin.name, phase: 'undo', at: Date.now() }])
   }
 
   const undo = () => {
-    setPendings((p) => {
-      const last = p[p.length - 1]
-      if (last) clearTimeout(last.timer)
-      return p.slice(0, -1)
-    })
+    const last = [...pendings].reverse().find((p) => p.phase === 'undo')
+    if (!last) return
+    clearTimeout(timers.current.get(last.id)?.timer)
+    timers.current.delete(last.id)
+    setPendings((p) => p.filter((x) => x.id !== last.id))
   }
+
+  const retry = (failure) => {
+    setFailures((f) => f.filter((x) => x.id !== failure.id))
+    save(failure.id, failure.name)
+  }
+  const dismiss = (id) => setFailures((f) => f.filter((x) => x.id !== id))
 
   const pendingIds = new Set(pendings.map((p) => p.id))
   const rows = bins
-    .filter((b) => b.fillPercentage >= WARNING_THRESHOLD && !pendingIds.has(b.id))
+    .filter((b) => needsCollection(b) && !pendingIds.has(b.id))
     .sort((a, b) => b.fillPercentage - a.fillPercentage)
-  const latest = pendings[pendings.length - 1]
+  const latest = [...pendings].reverse().find((p) => p.phase === 'undo')
+
+  // Offline bins are left off the list on purpose (their last reading may be
+  // days old). Say so, or a crew reads "All clear" next to a bin nobody can see.
+  const offline = bins.filter((b) => b.status === 'offline')
+  const offlineNames =
+    offline
+      .slice(0, MAX_NAMED_OFFLINE)
+      .map((b) => b.name)
+      .join(', ') + (offline.length > MAX_NAMED_OFFLINE ? ` and ${offline.length - MAX_NAMED_OFFLINE} more` : '')
 
   // "No bins over the threshold" and "no bins at all" both produce an empty
   // list, but only the first one means the crew is actually done. Telling a
@@ -65,10 +138,26 @@ export default function Worklist({ onBack }) {
               ? 'No connection'
               : 'No bins yet'
             : rows.length === 0
-              ? 'All clear'
+              ? offline.length > 0
+                ? 'None to empty'
+                : 'All clear'
               : `${rows.length} bin${rows.length === 1 ? '' : 's'} to empty`}
         </span>
       </header>
+
+      {failures.map((f) => (
+        <div className="work-error" role="alert" key={f.id}>
+          <span className="work-error-text">
+            <b>{f.name}</b> was not marked emptied. {f.message}
+          </span>
+          <button className="work-error-btn" onClick={() => retry(f)}>
+            Try again
+          </button>
+          <button className="work-error-btn work-error-btn--quiet" onClick={() => dismiss(f.id)}>
+            Dismiss
+          </button>
+        </div>
+      ))}
 
       {noFleet ? (
         <div className="work-empty">
@@ -89,8 +178,10 @@ export default function Worklist({ onBack }) {
           <span className="work-empty-badge">
             <IconCheck width={30} height={30} />
           </span>
-          <p className="work-empty-title">Nothing needs attention right now</p>
-          <p className="work-empty-sub">Bins appear here automatically once they pass {WARNING_THRESHOLD}% full.</p>
+          <p className="work-empty-title">
+            {offline.length > 0 ? 'No reporting bin needs emptying' : 'Nothing needs attention right now'}
+          </p>
+          <p className="work-empty-sub">Bins appear here automatically once they reach {COLLECTION_THRESHOLD}% full.</p>
         </div>
       ) : (
         <ul className="work-list">
@@ -110,6 +201,19 @@ export default function Worklist({ onBack }) {
         </ul>
       )}
 
+      {!noFleet && offline.length > 0 && (
+        <div className="work-note">
+          <IconWifiOff width={18} height={18} />
+          <p>
+            <b>
+              {offline.length} bin{offline.length === 1 ? '' : 's'} not listed — sensor offline.
+            </b>{' '}
+            The last reading may be out of date, so {offline.length === 1 ? 'this one is' : 'these are'} not ranked
+            here: {offlineNames}.
+          </p>
+        </div>
+      )}
+
       {latest && (
         <div className="work-toast" key={latest.id}>
           <IconCheck width={18} height={18} />
@@ -119,7 +223,7 @@ export default function Worklist({ onBack }) {
           <button className="work-undo" onClick={undo}>
             Undo
           </button>
-          <span className="work-toast-bar" />
+          <UndoBar since={latest.at} />
         </div>
       )}
     </div>

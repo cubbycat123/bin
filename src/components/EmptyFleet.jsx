@@ -4,16 +4,16 @@ import { Logo, IconPlus, IconWifiOff } from '../icons'
 /**
  * What every view shows when there are no bins to show.
  *
- * With the simulator gone the app genuinely starts empty — nothing exists
- * until a device is provisioned and reports — so "zero bins" is the normal
- * first-run state, not an error. It does have two very different causes
+ * The app starts empty until a real device is registered or a simulated
+ * fleet is created. "Zero bins" is a normal first-run state. It does have
+ * two very different causes
  * though, and a blank panel would leave you guessing which one you're
  * looking at:
  *
  *   connection === 'offline'  the backend isn't answering
  *   otherwise                 the backend is fine, the fleet is empty
  */
-export default function EmptyFleet({ connection, onAdd }) {
+export default function EmptyFleet({ connection, onAdd, onSimulate }) {
   if (connection === 'offline') {
     return (
       <div className="fleet-empty">
@@ -47,32 +47,17 @@ export default function EmptyFleet({ connection, onAdd }) {
       </span>
       <h2>No devices provisioned yet</h2>
       <p className="fleet-empty-lead">
-        {BRAND.name} shows what your sensors report, and none are registered. Provision a bin to
-        give a device somewhere to report to — it'll appear here the moment its first uplink
-        lands.
+        {BRAND.name} can show live sensor readings or a simulated fleet. Choose how many demo
+        bins to create, or register a real device.
       </p>
 
-      <ol className="fleet-empty-steps">
-        <li>
-          <strong>Register the bin and its sensor.</strong> Use the button below, or{' '}
-          <code>POST /api/bins</code> with a name, coordinates and the device's serial.
-        </li>
-        <li>
-          <strong>Point the sensor at the uplink endpoint.</strong> Configure your LoRaWAN network
-          server's webhook to <code>POST /api/uplink</code>, with the shared secret from{' '}
-          <code>.env</code> in an <code>X-Uplink-Secret</code> header.
-        </li>
-        <li>
-          <strong>No hardware yet?</strong> The stand-in sensor posts to that same endpoint:
-          <code className="fleet-empty-cmd">
-            node server/simulate-uplink.js SN-2601 --watch --every=5s
-          </code>
-        </li>
-      </ol>
-
-      <button className="btn btn--primary" onClick={onAdd}>
-        <IconPlus width={16} height={16} /> Register a bin
-      </button>
+      <p className="fleet-empty-foot">Create a simulated fleet to explore the dashboard, or register a real bin.</p>
+      <div className="fleet-empty-actions">
+        <button className="btn btn--primary" onClick={onSimulate}>Simulate bins</button>
+        <button className="btn btn--ghost" onClick={onAdd}>
+          <IconPlus width={16} height={16} /> Register a bin
+        </button>
+      </div>
     </div>
   )
 }

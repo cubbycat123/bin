@@ -10,7 +10,7 @@ function Kpi({ label, value, tone }) {
   )
 }
 
-export default function Topbar({ title, subtitle, bins, onAdd }) {
+export default function Topbar({ title, subtitle, bins, onAdd, onSimulate }) {
   const online = bins.filter((b) => b.status !== 'offline')
   const fullCount = bins.filter((b) => b.status === 'full').length
   const offlineCount = bins.length - online.length
@@ -30,10 +30,13 @@ export default function Topbar({ title, subtitle, bins, onAdd }) {
         <Kpi label="Avg fill" value={`${avgFill}%`} />
         <Kpi label="Offline" value={offlineCount} tone={offlineCount > 0 ? 'off' : undefined} />
       </div>
-      <button className="btn btn--primary" onClick={onAdd}>
-        <IconPlus width={16} height={16} />
-        <span>Add bin</span>
-      </button>
+      <div className="topbar-actions">
+        <button className="btn btn--ghost" onClick={onSimulate}>Simulate bins</button>
+        <button className="btn btn--primary" onClick={onAdd}>
+          <IconPlus width={16} height={16} />
+          <span>Add bin</span>
+        </button>
+      </div>
     </header>
   )
 }

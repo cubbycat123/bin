@@ -380,6 +380,14 @@ button {
   color: var(--ink-2);
 }
 
+.topbar-actions,
+.fleet-empty-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
 /* ---------------- buttons ---------------- */
 
 .btn {
@@ -522,7 +530,7 @@ button {
 
 .fillbar-track {
   flex: 1;
-  height: 6px;
+  height: 8px;
   border-radius: 2px;
   background: var(--grey-100);
   border: 1px solid var(--line);
@@ -531,8 +539,6 @@ button {
 
 .fillbar-fill {
   height: 100%;
-  /* Width is a live measurement, so the transition is reporting a
-     state change, not decorating one. */
   transition: width 0.25s linear;
 }
 
@@ -639,6 +645,8 @@ button {
   border-color: var(--line-strong);
   background: var(--grey-25);
 }
+
+.demo-label { color: var(--faint); font-weight: 400; }
 
 .bin-card-top {
   display: flex;
@@ -1482,6 +1490,40 @@ button {
   line-height: 1.45;
 }
 
+/* A dashboard action (mark emptied, remove bin) that the server didn't accept.
+   Fixed and above the detail panel (1101) and modals (1102): most of these
+   actions are taken from inside one, and an inline banner would sit dimmed
+   behind the overlay. */
+.action-error {
+  position: fixed;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, calc(100vw - 32px));
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius-sm);
+  background: var(--full-tint);
+  border: 1px solid var(--full-line);
+  color: var(--full);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.action-error span {
+  flex: 1;
+  min-width: 0;
+}
+
+.action-error button {
+  flex-shrink: 0;
+  color: inherit;
+  font-weight: 600;
+}
+
 /* ---------------- crew worklist (mobile, outdoors, gloves) ----------------
    Same flat bordered language as the dashboard, scaled up rather than
    decorated: larger type, higher contrast, 44px+ targets. */
@@ -1652,6 +1694,71 @@ li + li > .work-row {
   font-size: 15px;
   color: var(--muted);
   line-height: 1.5;
+}
+
+/* A save that didn't go through. The bin's row is back in the list; this says
+   why and offers the retry. */
+.work-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  margin-top: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius);
+  background: var(--full-tint);
+  border: 1px solid var(--full-line);
+  color: var(--full);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.work-error-text {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.work-error-btn {
+  min-height: 44px;
+  padding: 0 var(--sp-4);
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--grey-0);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.work-error-btn--quiet {
+  background: transparent;
+  color: var(--full);
+}
+
+/* Bins the list leaves out because their sensors are offline. */
+.work-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  margin-top: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.work-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.work-note p {
+  margin: 0;
+}
+
+.work-note b {
+  color: var(--ink);
 }
 
 .work-toast {

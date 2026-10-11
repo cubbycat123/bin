@@ -10,6 +10,12 @@ export const BRAND = {
 export const WARNING_THRESHOLD = 50
 export const FULL_THRESHOLD = 85
 
+// Fill level (%) at which a bin goes on the crew's route and worklist. Both
+// views read this one value (see needsCollection in status.js). It starts at the
+// warning level; raise it toward FULL_THRESHOLD to send crews out only for bins
+// that are nearly full, at the cost of less lead time before they overflow.
+export const COLLECTION_THRESHOLD = WARNING_THRESHOLD
+
 // Battery % below which we flag the sensor for maintenance.
 export const LOW_BATTERY_THRESHOLD = 20
 

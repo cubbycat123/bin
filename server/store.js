@@ -57,6 +57,7 @@ function toBin(row) {
     capacityLiters: row.capacity_liters,
     deviceId: row.device_id,
     network: row.network,
+    simulated: row.is_simulated === 1,
     fillPercentage: row.fill_percentage,
     batteryPercentage: row.battery_percentage,
     lastUpdated: row.last_updated,
@@ -74,11 +75,35 @@ const selectAllBins = db.prepare('SELECT * FROM bins')
 
 const insertReading = db.prepare(`
   INSERT INTO readings
-    (bin_id, device_id, f_cnt, fill_percentage, battery_percentage, received_at, device_time, source)
+    (bin_id, device_id, f_cnt, join_session, fill_percentage, battery_percentage, received_at, device_time, source)
   VALUES
-    ($binId, $deviceId, $fCnt, $fill, $battery, $receivedAt, $deviceTime, $source)
-  ON CONFLICT(device_id, f_cnt) WHERE f_cnt IS NOT NULL DO NOTHING
+    ($binId, $deviceId, $fCnt, $session, $fill, $battery, $receivedAt, $deviceTime, $source)
+  ON CONFLICT(device_id, join_session, f_cnt) WHERE f_cnt IS NOT NULL DO NOTHING
 `)
+
+// A device that rejoins the network (a battery swap does this) restarts its
+// frame counter near 0. Without noticing, every reading after the swap looks
+// like an old duplicate or a stale out-of-order frame, so the bin would stop
+// updating and eventually be flagged offline while still transmitting.
+//
+// Both conditions must hold, so ordinary retries aren't mistaken for a rejoin:
+//   - the counter dropped by more than any plausible reordering (a retried
+//     webhook arrives a frame or two late, not tens of frames late), and
+//   - the device was quiet for a while first (a retry lands minutes after the
+//     frame it duplicates; a rejoin follows an actual power-down).
+// A device that rejoins after fewer than REJOIN_FRAME_DROP frames isn't caught
+// here, but it recovers by itself once its counter passes the old one.
+const REJOIN_FRAME_DROP = 10
+const REJOIN_MIN_SILENCE_MS = 10 * 60 * 1000
+
+function looksLikeRejoin(row, fCnt, receivedAt) {
+  return (
+    fCnt != null &&
+    row.last_f_cnt != null &&
+    fCnt < row.last_f_cnt - REJOIN_FRAME_DROP &&
+    receivedAt - row.last_updated >= REJOIN_MIN_SILENCE_MS
+  )
+}
 
 // --------------------------------------------------------------------------
 // reads
@@ -112,7 +137,7 @@ export function getHistory(id, { days = 30 } = {}) {
 
   const rows = db
     .prepare(
-      `SELECT fill_percentage, battery_percentage, received_at, device_time
+      `SELECT fill_percentage, battery_percentage, received_at, device_time, source
          FROM readings
         WHERE bin_id = $id
           AND fill_percentage IS NOT NULL
@@ -130,6 +155,10 @@ export function getHistory(id, { days = 30 } = {}) {
     deviceTime: r.device_time ?? null,
     fillPercentage: r.fill_percentage,
     batteryPercentage: r.battery_percentage,
+    // 'uplink' (the sensor said so) or 'collection' (a person marked the bin
+    // emptied). Lets the UI tell a real pickup from a sensor reading that
+    // merely dropped.
+    source: r.source,
   }))
 }
 
@@ -146,7 +175,7 @@ function coordinate(value, name, limit) {
 }
 
 /** Provision a bin/device. Nothing may report until it exists here. */
-export function addBin(fields = {}) {
+export function addBin(fields = {}, { simulated = false } = {}) {
   const type = TYPES.includes(fields.type) ? fields.type : TYPES[0]
   const name = String(fields.name ?? '').trim() || 'New bin'
   const address = String(fields.address ?? '').trim() || '—'
@@ -172,11 +201,11 @@ export function addBin(fields = {}) {
     db.prepare(
       `INSERT INTO bins
          (id, name, address, lat, lng, type, capacity_liters, device_id, network,
-          fill_percentage, battery_percentage, last_updated, is_offline, created_at)
+          fill_percentage, battery_percentage, last_updated, is_offline, is_simulated, created_at)
        VALUES
          ($id, $name, $address, $lat, $lng, $type, $capacity, $deviceId, $network,
-          0, 100, $now, 0, $now)`,
-    ).run({ id, name, address, lat, lng, type, capacity, deviceId, network, now })
+          0, 100, $now, 0, $simulated, $now)`,
+    ).run({ id, name, address, lat, lng, type, capacity, deviceId, network, simulated: simulated ? 1 : 0, now })
 
     // No synthetic first reading: the chart stays empty until the device
     // actually reports, which is the honest thing for a sensor log to show.
@@ -207,6 +236,7 @@ export function markCollected(id) {
       binId: id,
       deviceId: row.device_id,
       fCnt: null,
+      session: row.join_session,
       fill: 0,
       battery: row.battery_percentage,
       receivedAt: now,
@@ -229,11 +259,13 @@ export function markCollected(id) {
  * Returns one of:
  *   { status: 'unknown-device' }                     device isn't provisioned
  *   { status: 'duplicate', fCnt }                    already stored, ignored
- *   { status: 'accepted', bin, gap, stale }          written
+ *   { status: 'accepted', bin, gap, stale, rejoined } written
  *
  * `gap` is how many frame counters were skipped since the last uplink, and
  * `stale` marks a reading that arrived out of order — it's kept in the log
- * but doesn't overwrite newer live state.
+ * but doesn't overwrite newer live state. `rejoined` marks the first reading
+ * of a new join session: the device restarted its frame counter (see
+ * looksLikeRejoin).
  */
 export function ingestUplink(reading) {
   const { deviceId, fCnt = null } = reading
@@ -246,10 +278,16 @@ export function ingestUplink(reading) {
   const battery = reading.batteryPercentage ?? null
 
   return transaction(() => {
+    // A rejoin starts a new session, so the restarted counter can't collide
+    // with the old session's readings in the dedup index.
+    const rejoined = looksLikeRejoin(row, fCnt, receivedAt)
+    const session = row.join_session + (rejoined ? 1 : 0)
+
     const written = insertReading.run({
       binId: row.id,
       deviceId,
       fCnt,
+      session,
       fill,
       battery,
       receivedAt,
@@ -257,22 +295,27 @@ export function ingestUplink(reading) {
       source: 'uplink',
     })
 
-    // changes === 0 means the (device_id, f_cnt) pair was already stored: a
-    // network-server retry of a webhook we already handled. Not an error —
-    // just nothing left to do.
+    // changes === 0 means the (device_id, join_session, f_cnt) triple was
+    // already stored: a network-server retry of a webhook we already handled.
+    // Not an error — just nothing left to do.
     if (written.changes === 0) return { status: 'duplicate', fCnt, bin: toBin(row) }
 
+    // Skipped frames only mean something within one session; after a rejoin
+    // the counter restarted, so the distance from the old value says nothing.
     const gap =
-      fCnt != null && row.last_f_cnt != null && fCnt > row.last_f_cnt + 1
+      !rejoined && fCnt != null && row.last_f_cnt != null && fCnt > row.last_f_cnt + 1
         ? fCnt - row.last_f_cnt - 1
         : 0
 
     // Out-of-order delivery is normal on a retry queue. The reading belongs in
     // the log either way, but it must not roll the live fill level backwards.
+    // A rejoin is the exception: its counter is lower by design, but it is the
+    // newest thing the device has said.
     const isNewest =
-      fCnt != null && row.last_f_cnt != null ? fCnt > row.last_f_cnt : receivedAt >= row.last_updated
+      rejoined ||
+      (fCnt != null && row.last_f_cnt != null ? fCnt > row.last_f_cnt : receivedAt >= row.last_updated)
 
-    if (!isNewest) return { status: 'accepted', stale: true, gap: 0, bin: toBin(row) }
+    if (!isNewest) return { status: 'accepted', stale: true, gap: 0, rejoined: false, bin: toBin(row) }
 
     db.prepare(
       `UPDATE bins SET
@@ -282,7 +325,9 @@ export function ingestUplink(reading) {
          lng                = COALESCE($lng, lng),
          last_updated       = $receivedAt,
          last_device_time   = COALESCE($deviceTime, last_device_time),
+         join_session       = $session,
          last_f_cnt         = CASE WHEN $fCnt IS NULL THEN last_f_cnt
+                                   WHEN $rejoined = 1 THEN $fCnt
                                    ELSE MAX(COALESCE(last_f_cnt, -1), $fCnt) END,
          is_offline         = 0
        WHERE id = $id`,
@@ -295,9 +340,11 @@ export function ingestUplink(reading) {
       receivedAt,
       deviceTime,
       fCnt,
+      session,
+      rejoined: rejoined ? 1 : 0,
     })
 
-    return { status: 'accepted', stale: false, gap, bin: toBin(selectBinById.get(row.id)) }
+    return { status: 'accepted', stale: false, gap, rejoined, bin: toBin(selectBinById.get(row.id)) }
   })
 }
 

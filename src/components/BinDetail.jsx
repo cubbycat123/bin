@@ -15,13 +15,12 @@ import { FULL_THRESHOLD } from '../config'
 import { dataSource } from '../dataSource'
 import { timeAgo, formatDateShort, formatDateTime, downloadCsv, cx, cssVar, statusColor } from '../utils'
 
-/** Count collection events in the visible history (a sharp fill-level drop). */
+/** Pickups recorded in the visible history — the "Mark emptied" taps, which
+ * the server stores as their own readings. Not inferred from a drop in fill
+ * level: a sensor can drop for other reasons (settling, a re-calibration),
+ * and a drop nobody recorded isn't a pickup we can vouch for. */
 function countCollections(points) {
-  let count = 0
-  for (let i = 1; i < points.length; i++) {
-    if (points[i - 1].fillPercentage - points[i].fillPercentage >= 25) count++
-  }
-  return count
+  return points.filter((p) => p.source === 'collection').length
 }
 
 export default function BinDetail({ bin, onClose, onCollect, onRemove }) {

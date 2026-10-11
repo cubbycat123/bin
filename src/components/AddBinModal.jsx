@@ -15,9 +15,10 @@ export default function AddBinModal({ onClose, onAdd }) {
   const [type, setType] = useState(TYPES[0])
   const [deviceId, setDeviceId] = useState('')
   const [network, setNetwork] = useState(NETWORKS[0])
-  // pre-fill with a plausible downtown Toronto location; editable
-  const [lat, setLat] = useState(() => (43.652 + (Math.random() - 0.5) * 0.018).toFixed(4))
-  const [lng, setLng] = useState(() => (-79.385 + (Math.random() - 0.5) * 0.026).toFixed(4))
+  // Left empty on purpose. A guessed default would put the bin's pin
+  // somewhere it isn't, and a crew would drive to it.
+  const [lat, setLat] = useState('')
+  const [lng, setLng] = useState('')
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
 
@@ -28,7 +29,11 @@ export default function AddBinModal({ onClose, onAdd }) {
     const parsedLat = parseFloat(lat)
     const parsedLng = parseFloat(lng)
     if (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLng)) {
-      setError('Latitude and longitude must both be numbers.')
+      setError('Enter the latitude and longitude of the bin as numbers.')
+      return
+    }
+    if (Math.abs(parsedLat) > 90 || Math.abs(parsedLng) > 180) {
+      setError('Latitude must be between -90 and 90, and longitude between -180 and 180.')
       return
     }
 
@@ -110,11 +115,29 @@ export default function AddBinModal({ onClose, onAdd }) {
           <div className="field-row">
             <label>
               Latitude
-              <input type="number" step="0.0001" value={lat} onChange={(e) => setLat(e.target.value)} />
+              <input
+                type="number"
+                step="any"
+                min={-90}
+                max={90}
+                value={lat}
+                onChange={(e) => setLat(e.target.value)}
+                placeholder="e.g. 43.7254"
+                required
+              />
             </label>
             <label>
               Longitude
-              <input type="number" step="0.0001" value={lng} onChange={(e) => setLng(e.target.value)} />
+              <input
+                type="number"
+                step="any"
+                min={-180}
+                max={180}
+                value={lng}
+                onChange={(e) => setLng(e.target.value)}
+                placeholder="e.g. -79.4522"
+                required
+              />
             </label>
           </div>
 

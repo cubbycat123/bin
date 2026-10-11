@@ -15,6 +15,7 @@
 // ingest logic underneath.
 
 import { createHash, timingSafeEqual } from 'node:crypto'
+import { IS_PRODUCTION } from './env.js'
 
 const ENV_VAR = 'BINSIGHT_UPLINK_SECRET'
 const HEADER = 'x-uplink-secret'
@@ -40,10 +41,16 @@ export function requireUplinkSecret() {
   }
 
   if (secret.length < MIN_LENGTH) {
-    console.warn(
-      `[auth] ${ENV_VAR} is only ${secret.length} characters. Use at least ` +
-        `${MIN_LENGTH} — this is a bearer credential, not a password someone types.`,
-    )
+    const message =
+      `${ENV_VAR} is only ${secret.length} characters. Use at least ` +
+      `${MIN_LENGTH} — this is a bearer credential, not a password someone types.`
+    // Strict where it counts: a guessable uplink secret lets anyone on the
+    // internet inject readings, so production refuses to run with one.
+    if (IS_PRODUCTION) {
+      console.error(`\n[auth] ${message}\n  Refusing to start with NODE_ENV=production.\n`)
+      process.exit(1)
+    }
+    console.warn(`[auth] ${message} (allowed outside production)`)
   }
 
   return secret
@@ -72,12 +79,17 @@ function presentedSecret(req) {
   return match ? match[1].trim() : ''
 }
 
-/** Express middleware: 401 unless the caller presents the shared secret. */
-export function requireUplinkAuth(req, res, next) {
+/** True if the request carries the right shared secret. No side effects, so a
+ * rate limiter can use it to tell real sensors from everyone else. */
+export function hasValidUplinkSecret(req) {
   const expected = process.env[ENV_VAR] ?? ''
   const provided = presentedSecret(req)
+  return Boolean(provided) && secretsMatch(provided, expected)
+}
 
-  if (!provided || !secretsMatch(provided, expected)) {
+/** Express middleware: 401 unless the caller presents the shared secret. */
+export function requireUplinkAuth(req, res, next) {
+  if (!hasValidUplinkSecret(req)) {
     return res.status(401).json({
       error: `unauthorized — send the shared secret in the ${HEADER} header`,
     })

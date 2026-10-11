@@ -1556,6 +1556,20 @@ button {
   border-radius: var(--radius-sm);
 }
 
+.worklist-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.worklist-logout {
+  padding: 0 0 0 var(--sp-3);
+}
+
+.worklist-logout:disabled {
+  opacity: 0.6;
+}
+
 .worklist-head h1 {
   margin: 0;
   font-size: 20px;

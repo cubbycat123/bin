@@ -30,6 +30,20 @@ const CAPACITY_BY_TYPE = {
 
 const MAX_HISTORY_POINTS = 5000
 
+// Field limits for provisioning. Generous for real data, small enough that a
+// pasted megabyte can't land in the registry (or in a chart tooltip).
+const MAX_NAME_LENGTH = 100
+const MAX_ADDRESS_LENGTH = 200
+const MAX_NETWORK_LENGTH = 40
+const MAX_CAPACITY_LITERS = 100000
+
+// Real device serials are a few dozen characters at most (LoRaWAN DevEUIs are
+// 16 hex chars). This isn't a format constraint — hardware varies — just a
+// backstop. One constant for both registering a bin and receiving its uplinks:
+// when only the uplink side enforced it, a bin could be registered with an ID
+// that could then never report.
+export const MAX_DEVICE_ID_LENGTH = 128
+
 /** Error with an HTTP status attached, so routes can translate without guessing. */
 export class StoreError extends Error {
   constructor(message, status = 400) {
@@ -166,29 +180,58 @@ export function getHistory(id, { days = 30 } = {}) {
 // registry
 // --------------------------------------------------------------------------
 
+// Strict on purpose. Number(null), Number('') and Number([]) are all 0, so a
+// loose check turned "no coordinate given" into a bin at (0, 0) — in the ocean,
+// with a pin that looks perfectly real.
 function coordinate(value, name, limit) {
-  const n = Number(value)
+  const n =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && value.trim() !== ''
+        ? Number(value)
+        : NaN
   if (!Number.isFinite(n) || Math.abs(n) > limit) {
     throw new StoreError(`${name} must be a number between -${limit} and ${limit}`)
   }
   return n
 }
 
+/** Optional free-text field: blank/missing falls back, anything but text or
+ * anything too long is rejected rather than silently stringified or cut. */
+function text(value, field, max, fallback) {
+  if (value == null || value === '') return fallback
+  if (typeof value !== 'string') throw new StoreError(`${field} must be text`)
+  const trimmed = value.trim()
+  if (!trimmed) return fallback
+  if (trimmed.length > max) throw new StoreError(`${field} must be ${max} characters or fewer`)
+  return trimmed
+}
+
 /** Provision a bin/device. Nothing may report until it exists here. */
 export function addBin(fields = {}, { simulated = false } = {}) {
+  if (fields.type != null && fields.type !== '' && !TYPES.includes(fields.type)) {
+    throw new StoreError(`type must be one of: ${TYPES.join(', ')}`)
+  }
   const type = TYPES.includes(fields.type) ? fields.type : TYPES[0]
-  const name = String(fields.name ?? '').trim() || 'New bin'
-  const address = String(fields.address ?? '').trim() || '—'
+  const name = text(fields.name, 'name', MAX_NAME_LENGTH, 'New bin')
+  const address = text(fields.address, 'address', MAX_ADDRESS_LENGTH, '—')
   const lat = coordinate(fields.lat, 'lat', 90)
   const lng = coordinate(fields.lng, 'lng', 180)
-  const network = String(fields.network ?? '').trim() || 'LoRaWAN'
-  const capacity = Number(fields.capacityLiters) > 0
-    ? Math.round(Number(fields.capacityLiters))
-    : CAPACITY_BY_TYPE[type]
+  const network = text(fields.network, 'network', MAX_NETWORK_LENGTH, 'LoRaWAN')
+
+  let capacity = CAPACITY_BY_TYPE[type]
+  if (fields.capacityLiters != null && fields.capacityLiters !== '') {
+    const liters = Number(fields.capacityLiters)
+    if (!Number.isFinite(liters) || liters < 1 || liters > MAX_CAPACITY_LITERS) {
+      throw new StoreError(`capacityLiters must be a number between 1 and ${MAX_CAPACITY_LITERS}`)
+    }
+    capacity = Math.round(liters)
+  }
+  const requestedDeviceId = text(fields.deviceId, 'deviceId', MAX_DEVICE_ID_LENGTH, '')
 
   return transaction(() => {
     const id = `bin-${nextSequence('bin_id')}`
-    const deviceId = String(fields.deviceId ?? '').trim() || `SN-${id}`
+    const deviceId = requestedDeviceId || `SN-${id}`
 
     // Checked rather than caught: the UNIQUE index would reject this too, but
     // a deliberate lookup gives the operator the actual reason instead of a
@@ -225,12 +268,20 @@ export function removeBin(id) {
  * *sensor*, and a crew emptying a bin says nothing about whether its radio is
  * still alive. A dead sensor on a freshly emptied bin keeps reading "offline"
  * — which is true, and is the whole point of tracking it.
+ *
+ * Idempotent: if the newest thing on record for this bin is already a pickup,
+ * there's been no sensor reading since, so a second tap — a retry after a lost
+ * response, a double-click, two crew members at the same bin — changes nothing.
+ * Otherwise one real pickup would be counted as several.
  */
 export function markCollected(id) {
   const row = selectBinById.get(id)
   if (!row) return null
 
   return transaction(() => {
+    const latest = db.prepare('SELECT source FROM readings WHERE bin_id = ? ORDER BY id DESC LIMIT 1').get(id)
+    if (latest?.source === 'collection') return toBin(selectBinById.get(id))
+
     const now = Date.now()
     insertReading.run({
       binId: id,

@@ -45,8 +45,11 @@ export default function Worklist({ onBack }) {
   // fill level between the request finishing and the live update arriving.
   const [pendings, setPendings] = useState([]) // { id, name, phase, at }
   const [failures, setFailures] = useState([]) // { id, name, message }
+  const [signingOut, setSigningOut] = useState(false)
   const timers = useRef(new Map()) // id -> { timer, name }, undo windows still open
+  const inFlight = useRef(new Set()) // save promises not yet settled
 
+  /** Send one tap now. Resolves to whether the server accepted it. */
   const save = useCallback((id, name) => {
     const waiting = timers.current.get(id)
     if (waiting) {
@@ -58,19 +61,39 @@ export default function Worklist({ onBack }) {
         ? p.map((x) => (x.id === id ? { ...x, phase: 'saving' } : x))
         : [...p, { id, name, phase: 'saving', at: Date.now() }],
     )
-    dataSource.markCollected(id).then(
-      () => setPendings((p) => p.filter((x) => x.id !== id)),
+    const done = dataSource.markCollected(id).then(
+      () => {
+        setPendings((p) => p.filter((x) => x.id !== id))
+        return true
+      },
       (err) => {
         setPendings((p) => p.filter((x) => x.id !== id))
         setFailures((f) => [...f.filter((x) => x.id !== id), { id, name, message: err.message }])
+        return false
       },
     )
+    inFlight.current.add(done)
+    done.finally(() => inFlight.current.delete(done))
+    return done
   }, [])
 
+  /** Send every tap still waiting out its undo window. */
+  const flush = useCallback(() => {
+    for (const [id, { name }] of [...timers.current]) save(id, name)
+  }, [save])
+
+  // Logging out ends the session on the server, after which a save can't go
+  // through — so send anything pending first, and stay logged in if a save
+  // fails, so the banner (and its retry) is still there to see.
+  const signOut = async () => {
+    setSigningOut(true)
+    flush()
+    const results = await Promise.all([...inFlight.current])
+    if (results.every(Boolean)) dataSource.logout()
+    else setSigningOut(false)
+  }
+
   useEffect(() => {
-    const flush = () => {
-      for (const [id, { name }] of [...timers.current]) save(id, name)
-    }
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') flush()
     }
@@ -81,7 +104,7 @@ export default function Worklist({ onBack }) {
       window.removeEventListener('pagehide', flush)
       flush() // leaving the worklist ends the undo window too
     }
-  }, [save])
+  }, [flush])
 
   const mark = (bin) => {
     timers.current.set(bin.id, { name: bin.name, timer: setTimeout(() => save(bin.id, bin.name), UNDO_MS) })
@@ -128,9 +151,21 @@ export default function Worklist({ onBack }) {
   return (
     <div className="worklist">
       <header className="worklist-head">
-        <button className="worklist-back" onClick={onBack}>
-          <IconChevronLeft width={15} height={15} /> Dashboard
-        </button>
+        <div className="worklist-bar">
+          {/* No way back for a crew login: the dashboard is supervisor-only. */}
+          {onBack ? (
+            <button className="worklist-back" onClick={onBack}>
+              <IconChevronLeft width={15} height={15} /> Dashboard
+            </button>
+          ) : (
+            <span />
+          )}
+          {/* Crew phones get shared and lost; logging out has to be one tap
+              away, not behind a dashboard the crew can't open. */}
+          <button className="worklist-back worklist-logout" onClick={signOut} disabled={signingOut}>
+            {signingOut ? 'Saving…' : 'Log out'}
+          </button>
+        </div>
         <h1>Bin worklist</h1>
         <span className="worklist-count">
           {noFleet

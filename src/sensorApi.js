@@ -25,7 +25,10 @@ const listeners = new Set()
 // Connection state, so the UI can tell "no devices are provisioned" apart from
 // "the backend isn't answering" — they look identical otherwise, and only one
 // of them is the user's problem.
-let status = { connection: 'connecting', loaded: false }
+// `role` is what the logged-in session may do: 'supervisor', 'crew', or null
+// while unknown. The session cookie is httpOnly, so the page learns its role
+// from the server (GET /api/session, or the login response).
+let status = { connection: 'connecting', loaded: false, role: null }
 const statusListeners = new Set()
 
 let socket = null
@@ -81,6 +84,8 @@ function connect() {
   socket.onopen = () => {
     reconnectDelay = 1000
     setStatus({ connection: 'live' })
+    // The first session check may have failed while the server was down.
+    if (!status.role) checkSession()
   }
 
   socket.onclose = () => {
@@ -103,28 +108,34 @@ function connect() {
 }
 
 // A closed socket doesn't say *why*: the server could be down, or the session
-// could have ended. Every server restart ends every session (the signing key is
-// regenerated at boot — see server/session.js), so without this check an open
-// dashboard would sit "offline" and retry forever instead of showing the login.
-// A plain fetch can see the 401 that the WebSocket API hides.
+// could have ended (expired, logged out elsewhere, or a server restart — the
+// signing key is regenerated at boot, see server/session.js). Without this
+// check an open dashboard would sit "offline" and retry forever instead of
+// showing the login. A plain fetch can see the 401 that the WebSocket API
+// hides. The same call tells the page which role it's logged in as.
 async function checkSession() {
   try {
     const res = await fetch('/api/session')
     if (res.status === 401) {
       unauthorized = true
-      setStatus({ connection: 'unauthorized' })
+      setStatus({ connection: 'unauthorized', role: null })
+      return
     }
+    if (!res.ok) return
+    const { role } = await res.json()
+    if (role && role !== status.role) setStatus({ role })
   } catch {
     // Server unreachable — stay "offline"; the reconnect loop keeps trying.
   }
 }
 
 async function loadInitial() {
+  checkSession()
   try {
     const res = await fetch('/api/bins')
     if (res.status === 401) {
       unauthorized = true
-      setStatus({ connection: 'unauthorized', loaded: true })
+      setStatus({ connection: 'unauthorized', loaded: true, role: null })
       return
     }
     if (!res.ok) throw new Error(res.status)
@@ -166,7 +177,7 @@ async function request(url, options) {
   // just another failed request.
   if (res.status === 401) {
     unauthorized = true
-    setStatus({ connection: 'unauthorized' })
+    setStatus({ connection: 'unauthorized', role: null })
   }
   if (!res.ok) {
     const detail = await res
@@ -238,22 +249,36 @@ export const sensorApi = {
     return postJson(`/api/bins/${encodeURIComponent(id)}/collect`, {}, { keepalive: true })
   },
 
-  /** Try the shared dashboard password. Returns true on success. */
+  /**
+   * Try a password (supervisor or crew). Resolves to { ok: true } or
+   * { ok: false, reason } with reason 'wrong' | 'rate-limited' | 'network' |
+   * 'server', so the login screen can say what actually happened — "wrong
+   * password" for a lockout or a dead connection sends people retyping a
+   * password that was right. Never rejects.
+   */
   async login(password) {
-    const res = await fetch('/api/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password }),
-    })
-    if (!res.ok) return false
+    let res
+    try {
+      res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      })
+    } catch {
+      return { ok: false, reason: 'network' }
+    }
+    if (res.status === 429) return { ok: false, reason: 'rate-limited' }
+    if (res.status === 401) return { ok: false, reason: 'wrong' }
+    if (!res.ok) return { ok: false, reason: 'server' }
+    const { role = null } = await res.json().catch(() => ({}))
 
     unauthorized = false
     reconnectDelay = 1000
     clearTimeout(reconnectTimer)
-    setStatus({ connection: 'connecting' })
+    setStatus({ connection: 'connecting', role })
     connect()
     loadInitial()
-    return true
+    return { ok: true }
   },
 
   async logout() {
@@ -261,7 +286,7 @@ export const sensorApi = {
     unauthorized = true
     bins = []
     notify()
-    setStatus({ connection: 'unauthorized', loaded: false })
+    setStatus({ connection: 'unauthorized', loaded: false, role: null })
     socket?.close()
   },
 }

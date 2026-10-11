@@ -6,40 +6,70 @@
 // same reasoning as auth.js's own header comment about not merging
 // transport-specific auth into receiveUplink().
 //
-// Design: one shared operator password (BINSIGHT_DASHBOARD_SECRET), not
-// per-user accounts. Logging in exchanges that password for a signed,
-// expiring session token stored in an httpOnly cookie. There is no user
-// table and no database involved — the token is self-verifying (HMAC), so
-// "is this session valid" costs a signature check, not a lookup.
+// Design: two shared passwords, one per ROLE, not per-user accounts.
 //
-// Explicit limitation, worth stating plainly rather than glossing over: this
-// is one shared credential behind which any number of people can sit, not
-// distinct named-user identities. It stops a stranger on the internet from
-// reading live bin data or issuing commands; it does not give you an audit
-// trail of *which* team member did what, and it can't revoke one person's
-// access without changing the password for everyone. See OVERNIGHT_SUMMARY.md
-// for what that means against the pilot agreement's "5 named users" promise.
+//   BINSIGHT_DASHBOARD_SECRET  -> role "supervisor": everything.
+//   BINSIGHT_CREW_SECRET       -> role "crew" (optional): see the bins and mark
+//                                 them emptied. Cannot register or delete bins
+//                                 or create demo data. Meant for the phones the
+//                                 collection crews carry — the devices most
+//                                 likely to be lost or shared.
+//
+// Logging in exchanges the password for a signed, expiring session token kept
+// in an httpOnly cookie. The token is self-verifying (HMAC) and carries its
+// role and a random session id, so checking one costs a signature check, not a
+// database lookup. The only server-side state is a small in-memory list of
+// session ids that were logged out early (see revokeSession).
+//
+// Explicit limitation, worth stating plainly rather than glossing over: each
+// role is still one shared credential behind which any number of people can
+// sit. It stops a stranger on the internet from reading live bin data or
+// issuing commands, and it keeps crew phones from doing supervisor things; it
+// does not give you an audit trail of *which* team member did what, and it
+// can't revoke one person's access without changing that role's password.
 //
 // The signing key is generated fresh at process start and never persisted,
 // so every server restart invalidates all sessions (everyone has to log in
 // again). That's a deliberate simplicity trade, not an oversight: it avoids
 // a second secret to configure and a key-rotation story, at the cost of
-// forcing a re-login after a deploy — acceptable for a shared dashboard
-// password, not acceptable if this ever becomes per-user auth.
+// forcing a re-login after a deploy. It also means the revoked-session list
+// never has to survive a restart — a restart already revoked everything.
 
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { IS_PRODUCTION } from './env.js'
 
 const ENV_VAR = 'BINSIGHT_DASHBOARD_SECRET'
-const MIN_LENGTH = 12
+const CREW_ENV_VAR = 'BINSIGHT_CREW_SECRET'
+const MIN_LENGTH = 16
 
 export const SESSION_COOKIE = 'binsight_session'
-const SESSION_TTL_MS = 12 * 60 * 60 * 1000 // one working shift
+// One working shift. Overridable (in ms) so a deployment can shorten it, and so
+// the expiry paths can be exercised without waiting half a day.
+export const SESSION_TTL_MS = Number(process.env.BINSIGHT_SESSION_TTL_MS) > 0
+  ? Number(process.env.BINSIGHT_SESSION_TTL_MS)
+  : 12 * 60 * 60 * 1000
+
+export const ROLES = ['supervisor', 'crew']
 
 const signingKey = randomBytes(32)
 
+const configured = (name) => (process.env[name] ?? '').trim()
+
+function checkStrength(name, secret) {
+  if (secret.length >= MIN_LENGTH) return
+  const message =
+    `${name} is only ${secret.length} characters. Use at least ${MIN_LENGTH} — ` +
+    'it is the only thing between the internet and this dashboard.'
+  if (IS_PRODUCTION) {
+    console.error(`\n[session] ${message}\n  Refusing to start with NODE_ENV=production.\n`)
+    process.exit(1)
+  }
+  console.warn(`[session] ${message} (allowed outside production)`)
+}
+
 /** Fail-loud startup check, same shape as auth.js's requireUplinkSecret(). */
 export function requireDashboardSecret() {
-  const secret = (process.env[ENV_VAR] ?? '').trim()
+  const secret = configured(ENV_VAR)
 
   if (!secret) {
     console.error(
@@ -51,16 +81,28 @@ export function requireDashboardSecret() {
     )
     process.exit(1)
   }
+  checkStrength(ENV_VAR, secret)
 
-  if (secret.length < MIN_LENGTH) {
-    console.warn(
-      `[session] ${ENV_VAR} is only ${secret.length} characters. Use at least ` +
-        `${MIN_LENGTH} — everyone on the team types this one, so it should still be long.`,
-    )
+  const crew = configured(CREW_ENV_VAR)
+  if (crew) {
+    // Same value for both would make every crew phone a supervisor: login()
+    // can only tell the roles apart by the password.
+    if (secretsMatch(crew, secret)) {
+      console.error(
+        `\n[session] ${CREW_ENV_VAR} must differ from ${ENV_VAR} — refusing to start.\n\n` +
+          '  The password is how the server tells a crew login from a supervisor\n' +
+          '  login. With the same value, everyone would be a supervisor.\n',
+      )
+      process.exit(1)
+    }
+    checkStrength(CREW_ENV_VAR, crew)
   }
 
   return secret
 }
+
+/** Whether a separate crew login is configured (for the startup banner). */
+export const crewLoginEnabled = () => configured(CREW_ENV_VAR) !== ''
 
 function secretsMatch(provided, expected) {
   const a = createHash('sha256').update(String(provided), 'utf8').digest()
@@ -72,37 +114,72 @@ function sign(payload) {
   return createHmac('sha256', signingKey).update(payload).digest('base64url')
 }
 
-/** Password check + issue a session token. Returns null on a wrong password. */
+/**
+ * Password check + issue a session token. Returns { token, role }, or null on
+ * a wrong password. Both comparisons always run so a supervisor login and a
+ * crew login take the same time.
+ */
 export function login(password) {
-  const expected = process.env[ENV_VAR] ?? ''
-  if (!password || !secretsMatch(String(password), expected)) return null
+  if (typeof password !== 'string' || !password) return null
 
-  const payload = Buffer.from(JSON.stringify({ exp: Date.now() + SESSION_TTL_MS })).toString(
-    'base64url',
-  )
-  return `${payload}.${sign(payload)}`
+  const isSupervisor = secretsMatch(password, configured(ENV_VAR))
+  const crewSecret = configured(CREW_ENV_VAR)
+  const isCrew = secretsMatch(password, crewSecret) && crewSecret !== ''
+
+  const role = isSupervisor ? 'supervisor' : isCrew ? 'crew' : null
+  if (!role) return null
+
+  const payload = Buffer.from(
+    JSON.stringify({ sid: randomBytes(16).toString('base64url'), role, exp: Date.now() + SESSION_TTL_MS }),
+  ).toString('base64url')
+  return { token: `${payload}.${sign(payload)}`, role }
 }
 
-/** Verify a session token from a cookie. Returns true/false. */
+// Session ids that were logged out before their token expired. Entries carry
+// the token's own expiry so the map prunes itself.
+const revoked = new Map() // sid -> exp
+
+function pruneRevoked(now = Date.now()) {
+  for (const [sid, exp] of revoked) if (exp <= now) revoked.delete(sid)
+}
+
+/**
+ * Verify a session token from a cookie. Returns { sid, role, exp } for a live
+ * session, or null for anything else (missing, forged, expired, logged out).
+ */
 export function verifySession(token) {
-  if (!token || typeof token !== 'string') return false
+  if (!token || typeof token !== 'string') return null
 
   const dot = token.lastIndexOf('.')
-  if (dot < 1) return false
+  if (dot < 1) return null
   const payload = token.slice(0, dot)
   const signature = token.slice(dot + 1)
 
   const expected = sign(payload)
   const a = Buffer.from(signature)
   const b = Buffer.from(expected)
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return false
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null
 
   try {
-    const { exp } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))
-    return typeof exp === 'number' && Date.now() < exp
+    const { sid, role, exp } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))
+    if (typeof sid !== 'string' || !ROLES.includes(role)) return null
+    if (typeof exp !== 'number' || Date.now() >= exp) return null
+    if (revoked.has(sid)) return null
+    return { sid, role, exp }
   } catch {
-    return false
+    return null
   }
+}
+
+/**
+ * End a session now. Stateless tokens can't be taken back, so the id goes on a
+ * deny-list until the token would have expired anyway — which is what makes
+ * "log out" mean the same cookie stops working, not just that this browser
+ * forgot it.
+ */
+export function revokeSession(session) {
+  pruneRevoked()
+  revoked.set(session.sid, session.exp)
 }
 
 /**
@@ -128,22 +205,42 @@ export function readCookie(header, name) {
   return null
 }
 
+/** The live session behind a request's Cookie header, or null. */
+export const sessionFromCookieHeader = (header) => verifySession(readCookie(header, SESSION_COOKIE))
+
 /** Express middleware: 401 unless the session cookie is present and valid. */
 export function requireDashboardAuth(req, res, next) {
-  const token = readCookie(req.headers.cookie, SESSION_COOKIE)
-  if (!verifySession(token)) {
+  const session = sessionFromCookieHeader(req.headers.cookie)
+  if (!session) {
     return res.status(401).json({ error: 'unauthorized — log in to the dashboard first' })
+  }
+  req.session = session
+  next()
+}
+
+/** Express middleware (after requireDashboardAuth): 403 unless the role is allowed. */
+export const requireRole = (...allowed) => (req, res, next) => {
+  if (!allowed.includes(req.session?.role)) {
+    return res.status(403).json({ error: 'this needs a supervisor login' })
   }
   next()
 }
 
-/** ws's WebSocketServer `verifyClient` hook — rejects before the upgrade completes. */
-export function verifyWsClient(info, callback) {
-  const token = readCookie(info.req.headers.cookie, SESSION_COOKIE)
-  if (!verifySession(token)) {
+/**
+ * ws's WebSocketServer `verifyClient` hook — rejects before the upgrade completes.
+ * A browser always sends Origin on a WebSocket handshake, and unlike a fetch
+ * nothing stops a foreign page from opening one, so the origin is checked here
+ * on top of the cookie (SameSite=Strict is a second line of defence, not the
+ * only one).
+ */
+export function verifyWsClient(info, callback, isAllowedOrigin = () => true) {
+  if (info.origin && !isAllowedOrigin(info.origin, info.req)) {
+    return callback(false, 403, 'origin not allowed')
+  }
+  if (!sessionFromCookieHeader(info.req.headers.cookie)) {
     return callback(false, 401, 'unauthorized')
   }
   callback(true)
 }
 
-export { ENV_VAR as DASHBOARD_SECRET_ENV, SESSION_TTL_MS }
+export { ENV_VAR as DASHBOARD_SECRET_ENV, CREW_ENV_VAR as CREW_SECRET_ENV }

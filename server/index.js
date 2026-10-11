@@ -17,7 +17,7 @@
 // at this same endpoint with the same shared secret. Nothing in this file, and
 // nothing in the frontend, has to change.
 
-import './env.js' // must be first — later imports read process.env at load time
+import { IS_PRODUCTION } from './env.js' // must be first — later imports read process.env at load time
 
 import express from 'express'
 import cors from 'cors'
@@ -29,11 +29,15 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as store from './store.js'
 import { receiveUplink } from './ingest.js'
-import { requireUplinkAuth, requireUplinkSecret } from './auth.js'
+import { requireUplinkAuth, requireUplinkSecret, hasValidUplinkSecret } from './auth.js'
 import {
   requireDashboardAuth,
   requireDashboardSecret,
+  requireRole,
+  crewLoginEnabled,
   verifyWsClient,
+  sessionFromCookieHeader,
+  revokeSession,
   login,
   SESSION_COOKIE,
   SESSION_TTL_MS,
@@ -52,6 +56,24 @@ const MAX_SIMULATED_BINS = 100
 requireUplinkSecret()
 requireDashboardSecret()
 
+// How many reverse proxies sit between the internet and this process (0 = none,
+// the default). Hosting services put one in front of the app; until the app is
+// told, it sees the proxy's address for every visitor (so the per-IP rate
+// limits would treat all users as one person) and can't tell the connection was
+// HTTPS (so the login cookie wouldn't be marked Secure). Wrong in either
+// direction is a problem — too high lets a visitor fake their address — so this
+// is an explicit number, never "trust everything".
+function parseTrustProxy(raw) {
+  if (raw == null || raw.trim() === '') return 0
+  const hops = Number(raw)
+  if (!Number.isInteger(hops) || hops < 0 || hops > 10) {
+    console.error(`[server] BINSIGHT_TRUST_PROXY must be a whole number from 0 to 10 (got "${raw}") — refusing to start.`)
+    process.exit(1)
+  }
+  return hops
+}
+const TRUST_PROXY_HOPS = parseTrustProxy(process.env.BINSIGHT_TRUST_PROXY)
+
 // Origins allowed to call the API *from a browser*. Doesn't affect
 // server-to-server calls — a LoRaWAN network server's webhook never sends an
 // Origin header, so CORS never applies to it; this is specifically about
@@ -64,34 +86,121 @@ const ALLOWED_ORIGINS = (process.env.BINSIGHT_ALLOWED_ORIGINS || 'http://localho
   .map((s) => s.trim())
   .filter(Boolean)
 
+/**
+ * Is this browser Origin one we serve? Either it's on the allowlist, or it is
+ * this very site: a page served from here talks to the API with its own origin
+ * (browsers attach Origin to every POST), so a site on its own domain works
+ * without having to list itself. A page on any other site can't forge the Host
+ * header it is sent to, so this doesn't let one in.
+ */
+function isAllowedOrigin(origin, req) {
+  if (ALLOWED_ORIGINS.includes(origin)) return true
+  const host = (TRUST_PROXY_HOPS > 0 && req.headers['x-forwarded-host']) || req.headers.host
+  try {
+    return Boolean(host) && new URL(origin).host.toLowerCase() === String(host).split(',')[0].trim().toLowerCase()
+  } catch {
+    return false
+  }
+}
+
 const app = express()
+app.disable('x-powered-by') // no reason to advertise the framework
+if (TRUST_PROXY_HOPS > 0) app.set('trust proxy', TRUST_PROXY_HOPS)
+
+// Browser hardening, sent on every response (the dashboard, the API and the
+// static files alike).
+//   - frame-ancestors 'none' / X-Frame-Options: nobody can embed the dashboard
+//     in a hidden frame and trick an operator into clicking "Remove".
+//   - The rest of the CSP pins scripts to this origin, so an injected <script>
+//     (there are no known injection points; this is the backstop) can't run or
+//     phone home. The map needs its tile/glyph host and blob workers.
+//   - HSTS only on HTTPS requests, and only once a proxy is declared, since
+//     before that the app can't know the connection was secure.
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self'",
+  // React and the map library set inline style attributes.
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://tiles.openfreemap.org",
+  "font-src 'self' data:",
+  // 'self' covers the same-origin WebSocket; the map fetches vector tiles and glyphs.
+  "connect-src 'self' https://tiles.openfreemap.org",
+  "worker-src 'self' blob:",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join('; ')
+
+app.use((req, res, next) => {
+  res.set({
+    'Content-Security-Policy': CONTENT_SECURITY_POLICY,
+    'X-Frame-Options': 'DENY',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'same-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+  })
+  if (req.secure) res.set('Strict-Transport-Security', 'max-age=15552000; includeSubDomains')
+  next()
+})
+
 app.use(
-  cors({
-    origin(origin, callback) {
-      if (!origin || ALLOWED_ORIGINS.includes(origin)) return callback(null, true)
-      callback(new Error(`origin "${origin}" is not allowed`))
-    },
-    credentials: true,
+  cors((req, callback) => {
+    const origin = req.headers.origin
+    if (!origin || isAllowedOrigin(origin, req)) return callback(null, { origin: true, credentials: true })
+    callback(new Error(`origin "${origin}" is not allowed`))
   }),
 )
 // Uplinks are a few hundred bytes; a cap keeps an open webhook endpoint from
 // being handed a 10 MB body to parse.
 app.use(express.json({ limit: '64kb' }))
 
-// General API limit, plus a tighter one on /api/uplink below. A real sensor
-// posts once per 30 minutes (see README), so 30/min per IP leaves generous
-// headroom for retries and a whole gateway's worth of devices sharing one
-// public IP, while still bounding a runaway/malicious client.
-const apiLimiter = rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false })
-const uplinkLimiter = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false })
+// Rate limits are per client IP. Two rules keep them from becoming a weapon
+// against the people they protect:
+//   - Sensors are exempt from the general API limit, and their own limit only
+//     counts requests that already proved they hold the shared secret. A flood
+//     of junk from the same address (or, behind a proxy that hasn't been
+//     declared, from anyone) can't use up a real sensor's allowance.
+//   - Junk is limited separately, and only for requests that *fail* the secret.
+const isUplinkRequest = (req) => req.originalUrl.split('?')[0] === '/api/uplink'
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: isUplinkRequest,
+})
+// Wrong/missing secret: a handful a minute is a typo or a misconfigured
+// webhook; more is someone guessing. Requests with the right secret skip this
+// entirely (not counted, not blocked).
+const uplinkJunkLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: hasValidUplinkSecret,
+})
+// Authenticated sensors / network server. A real sensor posts about once per
+// 30 minutes (see README), but a network server delivers the whole fleet from
+// one address — 1,000 sensors is ~33 posts a minute — so this is a runaway
+// bound, not a pacing limit.
+const uplinkLimiter = rateLimit({ windowMs: 60 * 1000, limit: 600, standardHeaders: true, legacyHeaders: false })
 app.use('/api', apiLimiter)
 
 const httpServer = createServer(app)
 // verifyClient runs before the WebSocket handshake completes, so an
 // unauthenticated caller never gets a socket at all — not "connected then
 // immediately closed", genuinely rejected at the HTTP-upgrade layer, same
-// as any other dashboard route.
-const wss = new WebSocketServer({ server: httpServer, path: '/ws', verifyClient: verifyWsClient })
+// as any other dashboard route. It also checks the Origin header (see
+// verifyWsClient). maxPayload: the dashboard never sends anything over this
+// socket, so there's no reason to buffer more than a stray ping's worth.
+const wss = new WebSocketServer({
+  server: httpServer,
+  path: '/ws',
+  maxPayload: 1024,
+  verifyClient: (info, callback) => verifyWsClient(info, callback, isAllowedOrigin),
+})
 
 // --- WebSocket push ---------------------------------------------------
 //
@@ -115,54 +224,115 @@ function broadcast(message) {
 
 const broadcastBin = (bin) => broadcast({ type: 'bin', bin })
 
-wss.on('connection', (socket) => {
+// Close code the dashboard treats as "your session ended" (4000-4999 is the
+// range reserved for applications).
+const WS_SESSION_ENDED = 4401
+const HEARTBEAT_MS = 30 * 1000
+const MAX_TIMER_MS = 2 ** 31 - 1 // setTimeout overflows (and fires at once) past this
+
+wss.on('connection', (socket, req) => {
+  // The handshake already checked the cookie; read the session again so the
+  // socket can be tied to it. A socket outliving its session is the gap this
+  // closes: authentication used to happen once, at connect, and a tab left open
+  // kept receiving live data long after the 12 h login expired or the user
+  // logged out.
+  const session = sessionFromCookieHeader(req.headers.cookie)
+  if (!session) return socket.close(WS_SESSION_ENDED, 'session ended')
+  socket.session = session
+  const expiry = setTimeout(
+    () => socket.close(WS_SESSION_ENDED, 'session expired'),
+    Math.min(Math.max(session.exp - Date.now(), 0), MAX_TIMER_MS),
+  )
+  socket.on('close', () => clearTimeout(expiry))
+
+  // Heartbeat bookkeeping, see the interval below.
+  socket.isAlive = true
+  socket.on('pong', () => {
+    socket.isAlive = true
+  })
+  socket.on('error', () => socket.terminate())
+
   socket.send(JSON.stringify({ type: 'bins', bins: store.getBins() }))
 })
+
+// Phones that walk out of coverage or lock their screen often vanish without a
+// goodbye; the server would keep "sending" to them forever. Ping everyone each
+// interval and drop whoever didn't answer the last one.
+setInterval(() => {
+  for (const client of wss.clients) {
+    if (!client.isAlive) {
+      client.terminate()
+      continue
+    }
+    client.isAlive = false
+    client.ping()
+  }
+}, HEARTBEAT_MS).unref()
+
+function closeSocketsForSession(sid) {
+  for (const client of wss.clients) {
+    if (client.session?.sid === sid) client.close(WS_SESSION_ENDED, 'logged out')
+  }
+}
 
 // --- dashboard login ----------------------------------------------------
 // See server/session.js for the design (shared password, signed cookie, no
 // user table). Deliberately not behind requireDashboardAuth.
 
+// Only *failed* attempts count: the limit exists to stop password guessing, and
+// counting good logins as well locked out a team that all signed in again after
+// a server restart (ten logins from one office address in 15 minutes was
+// enough). The wrong guess that trips it gets a 429 the login screen words
+// differently from "wrong password".
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
   standardHeaders: true,
   legacyHeaders: false,
+  skipSuccessfulRequests: true,
   message: { error: 'too many login attempts — wait a few minutes and try again' },
 })
 
 app.post('/api/login', loginLimiter, (req, res) => {
-  const token = login(req.body?.password)
-  if (!token) return res.status(401).json({ error: 'wrong password' })
+  const result = login(req.body?.password)
+  if (!result) return res.status(401).json({ error: 'wrong password' })
 
-  res.cookie(SESSION_COOKIE, token, {
+  res.cookie(SESSION_COOKIE, result.token, {
     httpOnly: true,
     sameSite: 'strict',
-    // Only marks the cookie Secure when this request itself arrived over
-    // HTTPS. If this ever runs behind a reverse proxy that terminates TLS,
-    // `app.set('trust proxy', ...)` needs to be configured (to a specific
-    // hop count, not `true` — see the Known gaps note in README) before this
-    // reflects reality; deliberately not guessing at that config for an
-    // infrastructure topology that doesn't exist yet.
-    secure: req.protocol === 'https',
+    // Secure whenever this request arrived over HTTPS. Behind a TLS-terminating
+    // proxy that is only true once BINSIGHT_TRUST_PROXY says a proxy is there
+    // (otherwise Express sees the proxy's plain-HTTP hop) — see the deploy
+    // checklist in the README.
+    secure: req.secure,
     maxAge: SESSION_TTL_MS,
     path: '/',
   })
-  res.json({ status: 'ok' })
+  res.json({ status: 'ok', role: result.role })
 })
 
+// Logging out ends the session on the server, not just in this browser: the
+// token goes on a deny-list (so a copy of the cookie stops working) and any
+// open live connection belonging to it is closed.
 app.post('/api/logout', (req, res) => {
+  const session = sessionFromCookieHeader(req.headers.cookie)
+  if (session) {
+    revokeSession(session)
+    closeSocketsForSession(session.sid)
+  }
   res.clearCookie(SESSION_COOKIE, { path: '/' })
   res.json({ status: 'ok' })
 })
 
-// "Is my session still good?" — a cheap probe for the frontend. A dropped
-// WebSocket can't say whether the server is down or the session ended (the
-// browser hides why an upgrade was refused), but a plain fetch can see a 401.
-// Sessions die on every server restart (the signing key is regenerated), so
-// without this the dashboard would sit "offline" until someone refreshed.
+// "Is my session still good, and what may it do?" — a cheap probe for the
+// frontend. A dropped WebSocket can't say whether the server is down or the
+// session ended (the browser hides why an upgrade was refused), but a plain
+// fetch can see a 401. Sessions die on every server restart (the signing key
+// is regenerated), so without this the dashboard would sit "offline" until
+// someone refreshed. The role comes back here because the cookie is httpOnly:
+// the page can't read it, and needs it to decide which screens to offer.
 app.get('/api/session', requireDashboardAuth, (req, res) => {
-  res.json({ status: 'ok' })
+  res.json({ status: 'ok', role: req.session.role })
 })
 
 // --- REST API ---------------------------------------------------------
@@ -179,7 +349,7 @@ app.get('/api/bins', requireDashboardAuth, (req, res) => {
 // Demo bins use the same registry, reading history and WebSocket updates as
 // hardware bins. A dedicated database flag keeps the timer from ever
 // changing a real sensor's readings.
-app.post('/api/simulations', requireDashboardAuth, (req, res, next) => {
+app.post('/api/simulations', requireDashboardAuth, requireRole('supervisor'), (req, res, next) => {
   const count = Number(req.body?.count)
   if (!Number.isInteger(count) || count < 1 || count > 50) {
     return res.status(400).json({ error: 'Choose between 1 and 50 simulated bins.' })
@@ -224,7 +394,9 @@ app.get('/api/bins/:id/history', requireDashboardAuth, (req, res) => {
 })
 
 // Device provisioning: register a bin/sensor before it's allowed to report.
-app.post('/api/bins', requireDashboardAuth, (req, res, next) => {
+// Supervisors only — crew phones can see bins and mark them emptied, but a lost
+// phone shouldn't be able to add devices or wipe a bin's history.
+app.post('/api/bins', requireDashboardAuth, requireRole('supervisor'), (req, res, next) => {
   try {
     const bin = store.addBin(req.body ?? {})
     broadcastBin(bin)
@@ -234,9 +406,10 @@ app.post('/api/bins', requireDashboardAuth, (req, res, next) => {
   }
 })
 
-app.delete('/api/bins/:id', requireDashboardAuth, (req, res) => {
+app.delete('/api/bins/:id', requireDashboardAuth, requireRole('supervisor'), (req, res) => {
   const removed = store.removeBin(req.params.id)
-  if (removed) broadcast({ type: 'bin-removed', id: req.params.id })
+  if (!removed) return res.status(404).json({ error: 'unknown bin id' })
+  broadcast({ type: 'bin-removed', id: req.params.id })
   res.status(204).end()
 })
 
@@ -250,7 +423,7 @@ app.post('/api/bins/:id/collect', requireDashboardAuth, (req, res) => {
 // The endpoint every sensor reading ultimately lands on, whether it comes from
 // a real LoRaWAN network server's webhook or a manual test uplink.
 // Body: { deviceId, fillPercentage?, batteryPercentage?, lat?, lng?, fCnt?, deviceTime? }
-app.post('/api/uplink', uplinkLimiter, requireUplinkAuth, (req, res) => {
+app.post('/api/uplink', uplinkJunkLimiter, requireUplinkAuth, uplinkLimiter, (req, res) => {
   const result = receiveUplink(req.body ?? {}, { source: 'http' })
 
   switch (result.status) {
@@ -337,6 +510,15 @@ httpServer.listen(PORT, () => {
   console.log(`BinSight backend on http://localhost:${PORT}`)
   console.log(`  database   ${DB_PATH}`)
   console.log(`  registered ${count} device${count === 1 ? '' : 's'}`)
+  console.log(`  logins     supervisor${crewLoginEnabled() ? ' + crew' : ' only (set BINSIGHT_CREW_SECRET to add a crew login)'}`)
+  if (IS_PRODUCTION && TRUST_PROXY_HOPS === 0) {
+    console.warn(
+      '  [server] NODE_ENV=production but BINSIGHT_TRUST_PROXY is not set, so this assumes nothing\n' +
+        '           sits in front of it. Behind a hosting proxy (most hosts) set it to 1: otherwise\n' +
+        '           every visitor looks like one address to the rate limits, and the login cookie\n' +
+        '           is not marked Secure. Directly exposed? Ignore this.',
+    )
+  }
   if (count === 0) {
     console.log('  no devices yet — register one with POST /api/bins (see README)')
   }

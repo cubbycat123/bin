@@ -25,3 +25,9 @@ if (fs.existsSync(ENV_PATH)) {
     )
   }
 }
+
+// Set NODE_ENV=production on the machine that serves real users (in .env or the
+// host's settings). Where it matters, production is the strict mode: weak
+// secrets stop the server from starting instead of printing a warning.
+// Evaluated after the .env load above, so a value in .env counts.
+export const IS_PRODUCTION = process.env.NODE_ENV === 'production'

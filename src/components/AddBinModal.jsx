@@ -75,6 +75,7 @@ export default function AddBinModal({ onClose, onAdd }) {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Market Square North"
+              maxLength={100}
               required
             />
           </label>
@@ -84,6 +85,7 @@ export default function AddBinModal({ onClose, onAdd }) {
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               placeholder="e.g. 200 Main St"
+              maxLength={200}
             />
           </label>
           <label>
@@ -92,6 +94,7 @@ export default function AddBinModal({ onClose, onAdd }) {
               value={deviceId}
               onChange={(e) => setDeviceId(e.target.value)}
               placeholder="e.g. SN-2601 — the serial the device reports with"
+              maxLength={128}
             />
           </label>
           <div className="field-row">

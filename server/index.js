@@ -29,6 +29,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as store from './store.js'
 import { receiveUplink } from './ingest.js'
+import { isTtnEnvelope, fromTtn } from './ttn.js'
 import { requireUplinkAuth, requireUplinkSecret, hasValidUplinkSecret } from './auth.js'
 import {
   requireDashboardAuth,
@@ -63,6 +64,25 @@ function parseFlag(raw, fallback) {
   process.exit(1)
 }
 const SIMULATION_ENABLED = parseFlag(process.env.BINSIGHT_ENABLE_SIMULATION, !IS_PRODUCTION)
+
+// How long to keep sensor readings, in days. Unset keeps them forever. The
+// floor is the longest range the history chart offers, so a setting can't
+// quietly empty the chart people look at.
+const MIN_RETENTION_DAYS = 30
+function parseRetention(raw) {
+  if (raw == null || raw.trim() === '' || raw.trim() === '0') return 0
+  const days = Number(raw)
+  if (!Number.isInteger(days) || days < MIN_RETENTION_DAYS || days > 36500) {
+    console.error(
+      `[server] BINSIGHT_RETENTION_DAYS must be a whole number of days, at least ${MIN_RETENTION_DAYS} ` +
+        `(or 0 to keep everything; got "${raw}") — refusing to start.`,
+    )
+    process.exit(1)
+  }
+  return days
+}
+const RETENTION_DAYS = parseRetention(process.env.BINSIGHT_RETENTION_DAYS)
+const DAY_MS = 24 * 60 * 60 * 1000
 
 // Refuses to boot if BINSIGHT_UPLINK_SECRET or BINSIGHT_DASHBOARD_SECRET is
 // missing — see server/auth.js and server/session.js.
@@ -406,10 +426,11 @@ app.post('/api/simulations', requireDashboardAuth, requireRole('supervisor'), (r
 // History is its own endpoint rather than a field on every bin: it's the
 // largest thing we hold, it grows forever, and exactly one bin's worth is
 // ever on screen at a time.
+// ?full=1 returns every reading instead of a chart-sized summary (CSV export).
 app.get('/api/bins/:id/history', requireDashboardAuth, (req, res) => {
-  const points = store.getHistory(req.params.id, { days: req.query.days })
-  if (points === null) return res.status(404).json({ error: 'unknown bin id' })
-  res.json(points)
+  const history = store.getHistory(req.params.id, { days: req.query.days, full: req.query.full === '1' })
+  if (history === null) return res.status(404).json({ error: 'unknown bin id' })
+  res.json(history)
 })
 
 // Device provisioning: register a bin/sensor before it's allowed to report.
@@ -439,10 +460,35 @@ app.post('/api/bins/:id/collect', requireDashboardAuth, (req, res) => {
   res.json(bin)
 })
 
+// A TTN webhook: same rules, different envelope (server/ttn.js). Anything that
+// isn't a usable reading still gets a 2xx, with the reason logged here and in
+// the reply. TTN counts other answers as failures and, after enough of them,
+// pauses the webhook for every device: one sensor that isn't registered yet,
+// or one formatter bug, must not stop the whole fleet's readings arriving.
+function receiveTtnUplink(req, res) {
+  const translated = fromTtn(req.body, store.hasDevice)
+  const ignore = (reason) => {
+    console.warn(`[uplink:ttn] ${translated.deviceId ?? 'unknown device'} ignored — ${reason}`)
+    res.status(202).json({ status: 'ignored', reason })
+  }
+  if (translated.ignore) return ignore(translated.ignore)
+
+  const result = receiveUplink(translated.payload, { source: 'ttn' })
+  if (result.status === 'invalid') return ignore(result.error)
+  if (result.status === 'unknown-device') {
+    return ignore(`no bin is registered with sensor ID "${translated.deviceId}" — add the bin first`)
+  }
+  if (result.status === 'accepted') broadcastBin(result.bin)
+  res.json({ status: result.status })
+}
+
 // The endpoint every sensor reading ultimately lands on, whether it comes from
 // a real LoRaWAN network server's webhook or a manual test uplink.
 // Body: { deviceId, fillPercentage?, batteryPercentage?, lat?, lng?, fCnt?, deviceTime? }
+// or a The Things Network webhook envelope (detected by its end_device_ids).
 app.post('/api/uplink', uplinkJunkLimiter, requireUplinkAuth, uplinkLimiter, (req, res) => {
+  if (isTtnEnvelope(req.body)) return receiveTtnUplink(req, res)
+
   const result = receiveUplink(req.body ?? {}, { source: 'http' })
 
   switch (result.status) {
@@ -522,6 +568,21 @@ every(OFFLINE_SWEEP_MS, 'offline sweep', () => {
   for (const bin of store.sweepOffline()) broadcastBin(bin)
 })
 
+if (RETENTION_DAYS > 0) {
+  const prune = () => {
+    const removed = store.pruneReadings(Date.now() - RETENTION_DAYS * DAY_MS)
+    if (removed > 0) console.log(`[server] retention: deleted ${removed} readings older than ${RETENTION_DAYS} days`)
+  }
+  every(DAY_MS, 'retention', prune)
+  setImmediate(() => {
+    try {
+      prune()
+    } catch (err) {
+      console.error('[server] retention failed, will retry tomorrow:', err)
+    }
+  })
+}
+
 if (SIMULATION_ENABLED) {
   every(SIMULATION_INTERVAL_MS, 'demo-bin tick', () => {
     for (const bin of store.getBins()) {
@@ -578,6 +639,7 @@ httpServer.listen(PORT, () => {
   console.log(`  registered ${count} device${count === 1 ? '' : 's'}`)
   console.log(`  logins     supervisor${crewLoginEnabled() ? ' + crew' : ' only (set BINSIGHT_CREW_SECRET to add a crew login)'}`)
   console.log(`  demo bins  ${SIMULATION_ENABLED ? 'allowed' : 'off'} (BINSIGHT_ENABLE_SIMULATION)`)
+  console.log(`  readings   ${RETENTION_DAYS > 0 ? `kept ${RETENTION_DAYS} days` : 'kept forever'} (BINSIGHT_RETENTION_DAYS)`)
   if (IS_PRODUCTION && TRUST_PROXY_HOPS === 0) {
     console.warn(
       '  [server] NODE_ENV=production but BINSIGHT_TRUST_PROXY is not set, so this assumes nothing\n' +

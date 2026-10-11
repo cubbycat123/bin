@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AreaChart,
   Area,
@@ -16,20 +16,65 @@ import { dataSource } from '../dataSource'
 import { useDialog, useNow } from '../hooks'
 import { timeAgo, formatDateShort, formatDateTime, downloadCsv, cx, cssVar, statusColor } from '../utils'
 
-/** Pickups recorded in the visible history — the "Mark emptied" taps, which
- * the server stores as their own readings. Not inferred from a drop in fill
- * level: a sensor can drop for other reasons (settling, a re-calibration),
- * and a drop nobody recorded isn't a pickup we can vouch for. */
-function countCollections(points) {
-  return points.filter((p) => p.source === 'collection').length
-}
+const EMPTY_HISTORY = { points: [], readings: 0, collections: 0, complete: true }
+
+const csvRows = (points) => [
+  // Both clocks: when the sensor took the reading, and when this server
+  // received it. They differ whenever an uplink is delayed or replayed.
+  // `source` tells a recorded pickup ("collection", fill set to 0 by a
+  // person) apart from a sensor that actually measured 0.
+  ['device_time', 'received_at', 'fill_percentage', 'battery_percentage', 'source'],
+  ...points.map((p) => [
+    p.deviceTime ? new Date(p.deviceTime).toISOString() : '',
+    new Date(p.receivedAt).toISOString(),
+    p.fillPercentage,
+    p.batteryPercentage ?? '',
+    p.source ?? '',
+  ]),
+]
 
 export default function BinDetail({ bin, onClose, onCollect, onRemove, collectPending = false }) {
   const [rangeDays, setRangeDays] = useState(7)
-  const [history, setHistory] = useState(null) // null while loading
+  // { points, readings, collections, complete } from the server; null while
+  // loading. `collections` counts the "Mark emptied" taps, stored as their own
+  // readings, not drops in the fill level: a sensor can drop for other reasons
+  // (settling, a re-calibration), and a drop nobody recorded isn't a pickup
+  // we can vouch for.
+  const [history, setHistory] = useState(null)
   const [historyError, setHistoryError] = useState(null)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState(null)
+  // Remove asks on the page itself, next to the button: the browser's own
+  // confirm box is easy to click through and some browsers suppress it.
+  const [removeStep, setRemoveStep] = useState('idle') // 'idle' | 'confirm' | 'removing'
+  const cancelRemoveRef = useRef(null)
+  const removeRef = useRef(null)
   const now = useNow()
-  const panelRef = useDialog(onClose)
+  // Escape backs out of the remove question first, then closes the panel.
+  const panelRef = useDialog(() => {
+    if (removeStep === 'confirm') setRemoveStep('idle')
+    else if (removeStep === 'idle') onClose()
+  })
+
+  // Focus follows the question: onto Cancel (the safe choice) when it appears,
+  // back to Remove when it goes, instead of being dropped on the page.
+  const askedRef = useRef(false)
+  useEffect(() => {
+    if (removeStep === 'confirm') {
+      askedRef.current = true
+      cancelRemoveRef.current?.focus()
+    } else if (removeStep === 'idle' && askedRef.current) {
+      askedRef.current = false
+      removeRef.current?.focus()
+    }
+  }, [removeStep])
+
+  const confirmRemove = async () => {
+    setRemoveStep('removing')
+    // onRemove resolves false when the server refused; the bin is still there.
+    const removed = await onRemove()
+    if (!removed) setRemoveStep('idle')
+  }
 
   // History lives on the server, not on the bin — a fleet snapshot would be
   // enormous if every bin dragged its readings along. Refetched when a new
@@ -39,12 +84,12 @@ export default function BinDetail({ bin, onClose, onCollect, onRemove, collectPe
     setHistoryError(null)
     dataSource
       .getHistory(bin.id, rangeDays)
-      .then((points) => {
-        if (!cancelled) setHistory(points)
+      .then((result) => {
+        if (!cancelled) setHistory(result)
       })
       .catch((err) => {
         if (cancelled) return
-        setHistory([])
+        setHistory(EMPTY_HISTORY)
         setHistoryError(err.message)
       })
     return () => {
@@ -52,7 +97,7 @@ export default function BinDetail({ bin, onClose, onCollect, onRemove, collectPe
     }
   }, [bin.id, rangeDays, bin.lastUpdated])
 
-  const points = history ?? []
+  const points = history?.points ?? []
   const data = points.map((p) => ({ t: p.timestamp, fill: p.fillPercentage }))
 
   // Recharts wants literal colours, so the chart pulls them from the same
@@ -69,24 +114,19 @@ export default function BinDetail({ bin, onClose, onCollect, onRemove, collectPe
     [bin.status],
   )
 
-  const exportCsv = () => {
-    downloadCsv(
-      `${bin.name.replace(/\W+/g, '-').toLowerCase()}-history-${rangeDays}d.csv`,
-      [
-        // Both clocks: when the sensor took the reading, and when this server
-        // received it. They differ whenever an uplink is delayed or replayed.
-        // `source` tells a recorded pickup ("collection", fill set to 0 by a
-        // person) apart from a sensor that actually measured 0.
-        ['device_time', 'received_at', 'fill_percentage', 'battery_percentage', 'source'],
-        ...points.map((p) => [
-          p.deviceTime ? new Date(p.deviceTime).toISOString() : '',
-          new Date(p.receivedAt).toISOString(),
-          p.fillPercentage,
-          p.batteryPercentage ?? '',
-          p.source ?? '',
-        ]),
-      ],
-    )
+  // The chart may be a summary of a busy sensor's readings; the export fetches
+  // every one of them.
+  const exportCsv = async () => {
+    setExporting(true)
+    setExportError(null)
+    try {
+      const all = history?.complete ? history : await dataSource.getHistory(bin.id, rangeDays, { full: true })
+      downloadCsv(`${bin.name.replace(/\W+/g, '-').toLowerCase()}-history-${rangeDays}d.csv`, csvRows(all.points))
+    } catch (err) {
+      setExportError(err.message)
+    } finally {
+      setExporting(false)
+    }
   }
 
   return (
@@ -226,6 +266,12 @@ export default function BinDetail({ bin, onClose, onCollect, onRemove, collectPe
                 </AreaChart>
               </ResponsiveContainer>
             )}
+            {history && !history.complete && data.length > 0 && (
+              <p className="chart-caption">
+                {history.readings.toLocaleString()} readings — the chart shows the fullest in each
+                stretch of time. Export CSV for every reading.
+              </p>
+            )}
           </div>
 
           <dl className="info-list">
@@ -237,24 +283,50 @@ export default function BinDetail({ bin, onClose, onCollect, onRemove, collectPe
                 means readings never made it. Handy when a device looks flaky. */}
             <div><dt>Frame counter</dt><dd>{bin.lastFCnt ?? '—'}</dd></div>
             <div><dt>Coordinates</dt><dd>{bin.lat.toFixed(4)}, {bin.lng.toFixed(4)}</dd></div>
-            <div><dt>Readings ({rangeDays} d)</dt><dd>{points.length}</dd></div>
-            <div><dt>Collections ({rangeDays} d)</dt><dd>{countCollections(points)}</dd></div>
+            <div><dt>Readings ({rangeDays} d)</dt><dd>{(history?.readings ?? 0).toLocaleString()}</dd></div>
+            <div><dt>Collections ({rangeDays} d)</dt><dd>{history?.collections ?? 0}</dd></div>
           </dl>
         </div>
 
-        <footer className="detail-actions">
-          {/* While the undo toast is up, show that it's done rather than
-              inviting a second click. */}
-          <button className="btn btn--primary" onClick={onCollect} disabled={collectPending}>
-            <IconCheck width={15} height={15} /> {collectPending ? 'Marked collected' : 'Mark collected'}
-          </button>
-          <button className="btn btn--ghost" onClick={exportCsv} disabled={points.length === 0}>
-            <IconDownload width={15} height={15} /> Export CSV
-          </button>
-          <button className="btn btn--danger" onClick={onRemove}>
-            <IconTrash width={15} height={15} /> Remove
-          </button>
-        </footer>
+        {exportError && (
+          <p className="detail-error" role="alert">
+            Export failed. {exportError}
+          </p>
+        )}
+
+        {removeStep === 'idle' ? (
+          <footer className="detail-actions">
+            {/* While the undo toast is up, show that it's done rather than
+                inviting a second click. */}
+            <button className="btn btn--primary" onClick={onCollect} disabled={collectPending}>
+              <IconCheck width={15} height={15} /> {collectPending ? 'Marked collected' : 'Mark collected'}
+            </button>
+            <button className="btn btn--ghost" onClick={exportCsv} disabled={points.length === 0 || exporting}>
+              <IconDownload width={15} height={15} /> {exporting ? 'Exporting…' : 'Export CSV'}
+            </button>
+            <button className="btn btn--danger" ref={removeRef} onClick={() => setRemoveStep('confirm')}>
+              <IconTrash width={15} height={15} /> Remove
+            </button>
+          </footer>
+        ) : (
+          <footer className="detail-actions detail-actions--confirm" role="group" aria-labelledby="remove-confirm-text">
+            <p id="remove-confirm-text">
+              Remove <b>{bin.name}</b>? Its reading history is deleted and its sensor's readings
+              will be refused until the bin is added again. This can't be undone.
+            </p>
+            <button
+              className="btn btn--ghost"
+              ref={cancelRemoveRef}
+              onClick={() => setRemoveStep('idle')}
+              disabled={removeStep === 'removing'}
+            >
+              Cancel
+            </button>
+            <button className="btn btn--danger" onClick={confirmRemove} disabled={removeStep === 'removing'}>
+              <IconTrash width={15} height={15} /> {removeStep === 'removing' ? 'Removing…' : 'Remove bin'}
+            </button>
+          </footer>
+        )}
       </aside>
     </>
   )

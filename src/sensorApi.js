@@ -229,9 +229,10 @@ export const sensorApi = {
     return () => statusListeners.delete(fn)
   },
 
-  /** Fill-level history for one bin, oldest first. Fetched on demand. */
-  getHistory(id, days = 30) {
-    return request(`/api/bins/${encodeURIComponent(id)}/history?days=${days}`)
+  /** Fill-level history for one bin: { points (oldest first), readings,
+   * collections, complete }. Chart-sized unless `full` (for CSV export). */
+  getHistory(id, days = 30, { full = false } = {}) {
+    return request(`/api/bins/${encodeURIComponent(id)}/history?days=${days}${full ? '&full=1' : ''}`)
   },
 
   addBin(fields) {

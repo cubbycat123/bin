@@ -1427,6 +1427,56 @@ button {
   margin-left: auto;
 }
 
+/* "Remove this bin?" asked in place of the buttons, not in a browser pop-up. */
+.detail-actions--confirm {
+  flex-wrap: wrap;
+  align-items: center;
+  background: var(--full-tint);
+  border-top-color: var(--full-line);
+}
+
+.detail-actions--confirm p {
+  flex: 1 1 100%;
+  margin: 0 0 var(--sp-1);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.detail-actions--confirm .btn--ghost {
+  margin-left: auto;
+}
+
+.detail-actions--confirm .btn--danger {
+  margin-left: 0;
+  background: var(--full);
+  border-color: var(--full);
+  color: var(--grey-0);
+}
+
+.detail-actions--confirm .btn--danger:hover {
+  background: #8f1d17;
+  border-color: #8f1d17;
+}
+
+.detail-error {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--full-tint);
+  border-top: 1px solid var(--full-line);
+  color: var(--full);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+/* Under the chart: says when it's a summary of a busy sensor's readings. */
+.chart-caption {
+  margin: var(--sp-2) 0 0;
+  color: var(--faint);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
 /* ---------------- modal ---------------- */
 
 .modal {

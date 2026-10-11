@@ -8,6 +8,7 @@ const store = await import('../server/store.js')
 const { receiveUplink } = await import('../server/ingest.js')
 
 const MIN = 60 * 1000
+const DAY = 24 * 60 * MIN
 let serial = 0
 const newBin = (fields = {}) =>
   store.addBin({ name: 'Test bin', lat: 43.7, lng: -79.4, deviceId: `SN-T${++serial}`, ...fields })
@@ -42,8 +43,9 @@ test('repeated "Mark emptied" with no reading in between counts as one pickup', 
   receiveUplink({ deviceId: bin.deviceId, fillPercentage: 80, fCnt: 1 })
   store.markCollected(bin.id)
   store.markCollected(bin.id) // retry after a lost response, or a double tap
-  const pickups = () => store.getHistory(bin.id, { days: 1 }).filter((p) => p.source === 'collection').length
+  const pickups = () => store.getHistory(bin.id, { days: 1 }).points.filter((p) => p.source === 'collection').length
   assert.equal(pickups(), 1)
+  assert.equal(store.getHistory(bin.id, { days: 1 }).collections, 1)
 
   receiveUplink({ deviceId: bin.deviceId, fillPercentage: 45, fCnt: 2 })
   store.markCollected(bin.id) // a real second pickup
@@ -55,8 +57,48 @@ test('history points say whether they are sensor readings or pickups', () => {
   const bin = newBin()
   receiveUplink({ deviceId: bin.deviceId, fillPercentage: 70, fCnt: 1 })
   store.markCollected(bin.id)
-  const sources = store.getHistory(bin.id, { days: 1 }).map((p) => p.source).sort()
+  const sources = store.getHistory(bin.id, { days: 1 }).points.map((p) => p.source).sort()
   assert.deepEqual(sources, ['collection', 'uplink'])
+})
+
+test('a busy sensor\'s month is summarised for the chart, not cut to the last few days', () => {
+  const bin = newBin()
+  const now = Date.now()
+  const span = 29 * DAY
+  const n = 6000 // more than one chart holds: about one reading every 7 minutes
+  for (let i = 0; i < n; i++) {
+    store.ingestUplink({
+      deviceId: bin.deviceId,
+      fillPercentage: i === 10 ? 99 : 20, // one early overflow
+      batteryPercentage: 90,
+      receivedAt: now - span + Math.floor((i * span) / n),
+    })
+  }
+  store.markCollected(bin.id)
+
+  const chart = store.getHistory(bin.id, { days: 30 })
+  assert.equal(chart.readings, n + 1)
+  assert.equal(chart.collections, 1)
+  assert.equal(chart.complete, false)
+  assert.ok(chart.points.length <= 5000, `${chart.points.length} points`)
+  assert.ok(chart.points[0].timestamp < now - 28 * DAY, 'covers the whole month, not just the newest readings')
+  assert.ok(chart.points.some((p) => p.fillPercentage === 99), 'the peak survives')
+  assert.ok(chart.points.some((p) => p.source === 'collection'), 'pickups are all kept')
+
+  const all = store.getHistory(bin.id, { days: 30, full: true })
+  assert.equal(all.points.length, n + 1)
+  assert.equal(all.complete, true)
+})
+
+test('retention deletes old readings and keeps recent ones', () => {
+  const bin = newBin()
+  const now = Date.now()
+  store.ingestUplink({ deviceId: bin.deviceId, fillPercentage: 10, receivedAt: now - 100 * DAY })
+  store.ingestUplink({ deviceId: bin.deviceId, fillPercentage: 30, receivedAt: now - DAY })
+  const before = store.getBin(bin.id)
+  assert.ok(store.pruneReadings(now - 90 * DAY) >= 1)
+  assert.deepEqual(store.getHistory(bin.id, { days: 365 }).points.map((p) => p.fillPercentage), [30])
+  assert.deepEqual(store.getBin(bin.id), before, 'the bin itself is untouched')
 })
 
 test('removing an unknown bin reports false', () => {
@@ -106,4 +148,16 @@ test('uplinks are validated before they reach the database', () => {
   assert.equal(receiveUplink({ deviceId: bin.deviceId, fillPercentage: 'lots' }).status, 'invalid')
   assert.equal(receiveUplink({ deviceId: 'SN-NOT-REGISTERED', fillPercentage: 10 }).status, 'unknown-device')
   assert.equal(receiveUplink({ deviceId: bin.deviceId, fillPercentage: 140 }).bin.fillPercentage, 100) // clamped
+})
+
+test('an empty or non-numeric reading is refused, not stored as 0%', () => {
+  const bin = newBin()
+  receiveUplink({ deviceId: bin.deviceId, fillPercentage: 90 })
+  // Number('') === Number(false) === Number([]) === 0: a broken payload
+  // formatter used to make a full bin look empty.
+  for (const bad of ['', '   ', false, [], {}]) {
+    assert.equal(receiveUplink({ deviceId: bin.deviceId, fillPercentage: bad }).status, 'invalid', JSON.stringify(bad))
+  }
+  assert.equal(store.getBin(bin.id).fillPercentage, 90)
+  assert.equal(receiveUplink({ deviceId: bin.deviceId, fillPercentage: '42' }).bin.fillPercentage, 42)
 })

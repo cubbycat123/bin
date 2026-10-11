@@ -178,18 +178,22 @@ export default function App({ onOpenWorklist }) {
 
       {selected && (
         <BinDetail
+          // A fresh panel per bin, so a half-asked "Remove?" can't carry over.
+          key={selected.id}
           bin={selected}
           onClose={() => setSelectedId(null)}
           onCollect={() => collect(selected)}
           collectPending={pendingCollect?.id === selected.id}
+          // The panel asks first (on the page, not a browser pop-up). Close it
+          // only once the server agrees; if it refuses, the bin is still there.
           onRemove={() => {
-            if (window.confirm(`Remove "${selected.name}" from the network?`)) {
-              // Close the panel only once the server agrees; if it refuses,
-              // the bin is still there and the panel should say so.
-              attempt(dataSource.removeBin(selected.id), 'Removing the bin').then((ok) => {
-                if (ok) setSelectedId(null)
-              })
-            }
+            // A pickup still in its undo window would otherwise be sent for a
+            // bin that no longer exists, and fail with a confusing error.
+            if (pendingRef.current?.id === selected.id) takePending()
+            return attempt(dataSource.removeBin(selected.id), `Removing "${selected.name}"`).then((ok) => {
+              if (ok) setSelectedId(null)
+              return ok
+            })
           }}
         />
       )}

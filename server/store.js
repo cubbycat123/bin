@@ -28,7 +28,10 @@ const CAPACITY_BY_TYPE = {
   'Roll-off container': 3000,
 }
 
+// Points on one chart, and rows in one CSV export (a sensor reporting every
+// 30 minutes sends ~17,500 a year; one reporting every minute, 43,200 a month).
 const MAX_HISTORY_POINTS = 5000
+const MAX_EXPORT_POINTS = 100000
 
 // Field limits for provisioning. Generous for real data, small enough that a
 // pasted megabyte can't land in the registry (or in a chart tooltip).
@@ -135,35 +138,16 @@ export function getBin(id) {
   return row ? toBin(row) : null
 }
 
-/**
- * Fill-level history for one bin, oldest point first.
- *
- * Each point carries both clocks: `timestamp` is what the chart plots (device
- * time when the sensor reported one, receipt time otherwise) and `receivedAt`
- * is when this server actually saw it. A reading buffered on the device for
- * six hours plots at the hour it was taken, not the hour it arrived.
- */
-export function getHistory(id, { days = 30 } = {}) {
-  if (!selectBinById.get(id)) return null
+/** Is a bin registered with this device ID? */
+export function hasDevice(deviceId) {
+  return Boolean(selectBinByDevice.get(deviceId))
+}
 
-  const span = Math.min(Math.max(Number(days) || 30, 1), 3650)
-  const since = Date.now() - span * 24 * 60 * 60 * 1000
+const IN_RANGE = `bin_id = $id AND fill_percentage IS NOT NULL AND COALESCE(device_time, received_at) >= $since`
+const HISTORY_COLUMNS = 'fill_percentage, battery_percentage, received_at, device_time, source'
 
-  const rows = db
-    .prepare(
-      `SELECT fill_percentage, battery_percentage, received_at, device_time, source
-         FROM readings
-        WHERE bin_id = $id
-          AND fill_percentage IS NOT NULL
-          AND COALESCE(device_time, received_at) >= $since
-        ORDER BY COALESCE(device_time, received_at) DESC
-        LIMIT $limit`,
-    )
-    // Newest-first + LIMIT, then reversed: an overlong range drops the oldest
-    // points rather than silently truncating the part you're looking at.
-    .all({ id, since, limit: MAX_HISTORY_POINTS })
-
-  return rows.reverse().map((r) => ({
+function toPoint(r) {
+  return {
     timestamp: r.device_time ?? r.received_at,
     receivedAt: r.received_at,
     deviceTime: r.device_time ?? null,
@@ -173,7 +157,73 @@ export function getHistory(id, { days = 30 } = {}) {
     // emptied). Lets the UI tell a real pickup from a sensor reading that
     // merely dropped.
     source: r.source,
-  }))
+  }
+}
+
+/**
+ * Fill-level history for one bin, oldest point first:
+ * { points, readings, collections, downsampled }.
+ *
+ * Each point carries both clocks: `timestamp` is what the chart plots (device
+ * time when the sensor reported one, receipt time otherwise) and `receivedAt`
+ * is when this server actually saw it. A reading buffered on the device for
+ * six hours plots at the hour it was taken, not the hour it arrived.
+ *
+ * A range with more than MAX_HISTORY_POINTS readings is thinned to the fullest
+ * reading per time slot (every pickup is kept), so a chart labelled "30 days"
+ * really covers 30 days. It used to keep only the newest 5,000, which for a
+ * sensor reporting every minute was the last three and a half days. `readings`
+ * and `collections` always count everything in the range. `full: true` skips
+ * the thinning (for CSV export), up to MAX_EXPORT_POINTS.
+ */
+export function getHistory(id, { days = 30, full = false } = {}) {
+  if (!selectBinById.get(id)) return null
+
+  const span = Math.min(Math.max(Number(days) || 30, 1), 3650)
+  const now = Date.now()
+  const since = now - span * 24 * 60 * 60 * 1000
+
+  const { readings, collections } = db
+    .prepare(
+      `SELECT COUNT(*) AS readings, COALESCE(SUM(source = 'collection'), 0) AS collections
+         FROM readings WHERE ${IN_RANGE}`,
+    )
+    .get({ id, since })
+
+  const limit = full ? MAX_EXPORT_POINTS : MAX_HISTORY_POINTS
+  let rows
+  if (readings <= limit || full) {
+    rows = db
+      .prepare(
+        `SELECT ${HISTORY_COLUMNS} FROM readings WHERE ${IN_RANGE}
+          ORDER BY COALESCE(device_time, received_at) DESC LIMIT $limit`,
+      )
+      .all({ id, since, limit })
+      .reverse()
+  } else {
+    // One point per slot, the fullest: what matters on this chart is how close
+    // a bin came to overflowing. SQLite fills the bare columns from the row
+    // that has the MAX. Pickups are few and are what explain each drop, so
+    // they're all kept. (CAST: the driver binds JS numbers as REAL, which
+    // would make this a real division and every reading its own slot.)
+    const slot = Math.ceil((now - since) / (MAX_HISTORY_POINTS - 500))
+    rows = db
+      .prepare(
+        `SELECT ${HISTORY_COLUMNS} FROM (
+           SELECT MAX(fill_percentage) AS fill_percentage, battery_percentage, received_at, device_time, source
+             FROM readings WHERE ${IN_RANGE} AND source <> 'collection'
+            GROUP BY COALESCE(device_time, received_at) / CAST($slot AS INTEGER)
+           UNION ALL
+           SELECT ${HISTORY_COLUMNS} FROM readings WHERE ${IN_RANGE} AND source = 'collection'
+         )
+         ORDER BY COALESCE(device_time, received_at)`,
+      )
+      .all({ id, since, slot })
+  }
+
+  // complete: false when the points are a thinned chart, or an export that hit
+  // its cap — either way, not every reading in the range.
+  return { points: rows.map(toPoint), readings, collections, complete: rows.length === readings }
 }
 
 // --------------------------------------------------------------------------
@@ -397,6 +447,24 @@ export function ingestUplink(reading) {
 
     return { status: 'accepted', stale: false, gap, rejoined, bin: toBin(selectBinById.get(row.id)) }
   })
+}
+
+/**
+ * Retention: delete readings this server received before `cutoff` (ms epoch).
+ * Returns how many went. Works in small batches, oldest first, so a first run
+ * over years of data never holds the write lock long enough to stall incoming
+ * uplinks. Bins themselves are untouched: their current state is in `bins`.
+ */
+export function pruneReadings(cutoff) {
+  const batch = db.prepare(
+    'DELETE FROM readings WHERE id IN (SELECT id FROM readings WHERE received_at < ? ORDER BY id LIMIT 5000)',
+  )
+  let total = 0
+  for (;;) {
+    const { changes } = batch.run(cutoff)
+    total += Number(changes)
+    if (changes < 5000) return total
+  }
 }
 
 /**

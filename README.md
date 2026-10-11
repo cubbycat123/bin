@@ -30,10 +30,9 @@ loses a notification at worst, never a measurement.
 
 ## Run it
 
-**Prerequisites:** [Node.js](https://nodejs.org) 22.5 or newer (the installer
-also gives you `npm`). 22.5 is where `node:sqlite` arrived — on anything older,
-`npm install better-sqlite3` and the backend will use that instead. No
-database server to install either way; storage is a local SQLite file.
+**Prerequisites:** [Node.js](https://nodejs.org) 22.13 or newer (the
+installer also gives you `npm`). Storage is a local SQLite file through Node's
+built-in `node:sqlite`, so there's no database server to install.
 
 Get the code — either clone it:
 
@@ -135,7 +134,7 @@ around the Yorkdale area with different starting fill levels. They are clearly
 labelled Demo and update automatically every minute while the server is
 running. They stay saved after a restart. Simulation bins are separate from
 registered sensor bins; the timer only updates the former. To remove one,
-open its detail panel and use **Remove bin**.
+open its detail panel, click **Remove**, then confirm.
 
 Demo bins are off by default when `NODE_ENV=production` (the button is hidden
 and the server refuses them), so fake bins can't end up on a real crew's list.
@@ -189,11 +188,49 @@ allows: EU868 caps a device at a 1% duty cycle, and The Things Network's fair
 use policy works out to roughly 20–30 uplinks per device per day. `--every=`
 compresses that when you're watching the screen and don't want to wait.
 
-**No LoRaWAN gateway yet?** `POST /api/uplink` is the same endpoint a real
-network server's webhook will call — configure the secret as a custom header
-on the webhook integration and nothing on this end changes. In the meantime,
-if your prototype boards have WiFi (most LoRa dev boards do), they can hit
-that endpoint directly over the local network for early bring-up.
+**No LoRaWAN gateway yet?** If your prototype boards have WiFi (most LoRa dev
+boards do), they can post to that endpoint directly over the local network for
+early bring-up.
+
+### Connecting The Things Network
+
+`POST /api/uplink` also accepts The Things Network's (The Things Stack v3)
+webhook format as-is, so no extra software sits in between. In the TTN console:
+
+1. **Register the bin first** in BinSight, with its **Sensor ID** set to the
+   TTN end device ID (e.g. `bin-07`) or the DevEUI printed on the sensor (e.g.
+   `70B3D57ED0051234`). Either works.
+2. **Add a payload formatter** (your application → Payload formatters → Uplink
+   → Custom JavaScript). It turns the sensor's raw bytes into the fields
+   BinSight reads. The byte layout comes from your sensor's datasheet; this is
+   an example shape only:
+
+   ```js
+   function decodeUplink(input) {
+     // EXAMPLE: byte 0 = fill level %, byte 1 = battery %. Replace with
+     // your sensor's actual layout (many report a distance in mm instead,
+     // which you'd convert using the bin's depth).
+     return {
+       data: {
+         fillPercentage: input.bytes[0],
+         batteryPercentage: input.bytes[1],
+       },
+     }
+   }
+   ```
+
+3. **Add a webhook** (Integrations → Webhooks → Add webhook → Custom webhook):
+   format **JSON**, base URL your server (e.g. `https://bins.example.com`),
+   an additional header `X-Uplink-Secret` set to `BINSIGHT_UPLINK_SECRET`, and
+   only **Uplink message** enabled, with path `/api/uplink`.
+
+TTN's frame counter and retries are handled the same way as above. A message
+BinSight can't use (sensor not registered yet, no formatter, a field that isn't
+a number) is answered `202 ignored` with the reason, and logged on the server.
+That's deliberate: TTN pauses a webhook that keeps getting errors, which would
+stop every sensor's readings over one misconfigured device. So if a bin isn't
+updating, check the server log for `[uplink:ttn] … ignored`. "Simulate uplink"
+in the TTN console works for testing.
 
 ### Uplink payload
 
@@ -220,12 +257,12 @@ is the only loss signal an unacknowledged Class A uplink gives you.
 | `POST` | `/api/logout` | — | End the session: the cookie stops working server-side and its live connection closes. |
 | `GET` | `/api/session` | any session | 200 with the `role` if the session is still valid, 401 if not. The dashboard calls this on load and when its live connection drops, to tell "server down" from "logged out". |
 | `GET` | `/api/bins` | any session | Fleet snapshot (no history). |
-| `GET` | `/api/bins/:id/history?days=30` | any session | One bin's readings. Each carries `source`: `uplink` or `collection` (a "Mark emptied" tap), which is what the detail panel counts as pickups. |
+| `GET` | `/api/bins/:id/history?days=30` | any session | One bin's history: `{ points, readings, collections, complete }`. Each point carries `source`: `uplink` or `collection` (a "Mark emptied" tap). Over 5,000 readings, `points` is thinned to the fullest reading per time slot (every pickup kept) and `complete` is false; `readings`/`collections` always count everything. `&full=1` returns every reading (up to 100,000), for export. |
 | `POST` | `/api/bins` | supervisor | Provision a bin/device. Name ≤ 100 chars, address ≤ 200, deviceId ≤ 128, numeric lat/lng required. |
 | `DELETE` | `/api/bins/:id` | supervisor | De-provision (drops its readings). 404 for an unknown id. |
 | `POST` | `/api/simulations` | supervisor | Create demo bins. |
 | `POST` | `/api/bins/:id/collect` | any session | Mark emptied. Repeating it with no sensor reading in between is a no-op, so retries and double taps count as one pickup. |
-| `POST` | `/api/uplink` | shared secret | Ingest one sensor reading. |
+| `POST` | `/api/uplink` | shared secret | Ingest one sensor reading: BinSight's own body, or a The Things Network webhook (see above). |
 
 Rate limits are per client IP: 120 req/min for the dashboard API; for
 `/api/uplink`, 600/min for requests with the right secret and 20/min for
@@ -274,6 +311,10 @@ rewritten, so a restart keeps the fleet and its full history.
 To wipe and start over, stop the server and delete `data/binsight.db` (plus
 its `-wal` / `-shm` sidecars).
 
+**Retention.** Readings are kept forever by default. Set
+`BINSIGHT_RETENTION_DAYS` (30 or more, the chart's longest range) to delete
+older ones once a day. Bins and their current state are never deleted by this.
+
 **Backups.** `npm run backup` writes a consistent copy to `data/backups/`
 (safe while the server is running) and keeps the newest 14
 (`BINSIGHT_BACKUP_DIR`, `BINSIGHT_BACKUP_KEEP`). Schedule it daily, and copy
@@ -283,19 +324,27 @@ doesn't survive the disk. To restore, stop the server and copy a backup over
 
 ## Tests
 
-`npm test` runs the server test suite (Node's built-in runner, no extra
-dependencies): ingest and frame-counter rules, pickup counting, input
-validation, and end-to-end checks against a real server process — logins and
-roles, logout, session expiry, WebSocket origin checks, rate limits, security
-headers. Each run uses throwaway secrets and databases, never your `.env` or
-data.
+`npm test` runs the server test suite (Node's built-in runner): ingest and
+frame-counter rules, The Things Network format, pickup counting, history
+summaries, retention, input validation, and end-to-end checks against a real
+server process — logins and roles, logout, session expiry, WebSocket origin
+checks, rate limits, security headers.
+
+`npm run test:e2e` builds the app and walks through it in your installed Edge
+or Chrome (headless), as a supervisor on a desktop and a crew member on a
+phone: login, counts, undo, the map, dialogs and keyboard use, removing a bin,
+roles, logout, and what the crew sees when the server drops. It prints where
+it saved screenshots. Set `BINSIGHT_E2E_BROWSER` to a browser's path to use a
+different one.
+
+Both use throwaway secrets and databases, never your `.env` or data.
 
 ## Stack
 
-- React 18 + Vite (frontend)
+- React 18 + Vite 7 (frontend)
 - Express + `ws` (backend: REST, WebSocket push)
 - `cors` + `express-rate-limit` (origin allowlist, per-route rate limits)
-- SQLite via `node:sqlite`, `better-sqlite3` as a fallback
+- SQLite via `node:sqlite`
 - Recharts (fill-level history charts)
 - Leaflet + MapLibre + OpenFreeMap basemap (map view — no API key; see Map setup)
 
@@ -305,8 +354,9 @@ timeout, brand name) live in `src/config.js`. Status derivation lives in
 the two can't disagree about what "full" or "offline" means.
 
 `server/ingest.js` is deliberately transport-agnostic: the HTTP route is one
-caller of `receiveUplink()`, and an MQTT subscriber for TTN/ChirpStack can be
-added as a second one without duplicating validation, dedup or persistence.
+caller of `receiveUplink()` (with `server/ttn.js` translating TTN's envelope),
+and an MQTT subscriber for TTN/ChirpStack can be added as another without
+duplicating validation, dedup or persistence.
 
 ## Known gaps
 
@@ -320,29 +370,23 @@ Honest list of what a production deployment still needs:
 - **Proxy settings are manual.** Behind a hosting proxy, `BINSIGHT_TRUST_PROXY`
   has to be set (see the deploy checklist) for rate limits and the Secure
   cookie to work as intended.
-- **Dev server advisory.** `npm audit` flags Vite 5's dev server (esbuild,
-  GHSA-67mh-4wv8-2f99): while `npm run dev` runs, a website you visit can make
-  requests to it. Dev-only — production serves a static build — and the fix is
-  a major Vite upgrade, not done yet.
 - **Rejoins are detected by a heuristic, not by the network.** A device that
   rejoins (e.g. after a battery swap) restarts its frame counter. The server
   starts a new join session when the counter drops by more than 10 frames after
   at least 10 minutes of silence (`looksLikeRejoin` in `server/store.js`). A
   device that rejoins after fewer than 10 frames isn't caught, but recovers on
-  its own once its counter passes the old value. The exact signal is the
-  `session_key_id` in a real TTN uplink — use that once the webhook adapter is
-  wired in.
-- **No retention policy.** `readings` grows forever. At ~30 uplinks/day/device
-  that's fine for a long time, but it's not bounded.
+  its own once its counter passes the old value. TTN uplinks carry the exact
+  signal (`uplink_message.session_key_id` changes on every join); using it is
+  a possible refinement.
 - **One noisy reading can flip a bin's status.** There's no smoothing or
   hysteresis, so an ultrasonic sensor that briefly reads a lid or a passer-by
   can mark a bin full (and back). Worth adding once real sensor data shows how
   noisy the hardware is.
 - **No notifications.** Alerts only show in the dashboard; nothing emails or
   texts anyone when a bin fills or a sensor dies.
-- **Browser tests aren't in the repo yet.** `npm test` covers the server; the
-  screens were checked with a real-browser walkthrough that isn't committed.
-- **Sensor payloads are pre-decoded.** The endpoint expects
-  `fillPercentage`/`batteryPercentage`, not raw LoRaWAN base64. Decoding is
-  configured in the network server (TTN payload formatters) or would be added
-  in `server/ingest.js`.
+- **Sensor payloads are decoded upstream.** BinSight reads
+  `fillPercentage`/`batteryPercentage`, not raw radio bytes. With TTN that's a
+  payload formatter (see Connecting The Things Network), written once per
+  sensor model from its datasheet. ChirpStack's webhook format isn't
+  translated yet; it can post BinSight's own format through a codec, or get an
+  adapter like `server/ttn.js`.

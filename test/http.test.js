@@ -96,9 +96,11 @@ before(async () => {
   assert.ok(await server.ready, `server did not start:\n${server.output()}`)
   a = api(server.base)
 })
-after(() => {
+after(async () => {
   server?.child.kill()
-  rmSync(dataDir, { recursive: true, force: true })
+  await server?.exited
+  // Windows keeps a file locked for a moment after the process holding it exits.
+  rmSync(dataDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
 })
 
 test('security headers on every response', async () => {
@@ -169,6 +171,46 @@ test('junk uplinks are limited without starving real sensors', async () => {
   assert.equal(await a.uplink({ deviceId: 'SN-FLOOD', fillPercentage: 30, fCnt: 1 }), 200)
 })
 
+test('The Things Network webhooks are accepted at the same endpoint', async () => {
+  const { cookie } = await a.login(SUPERVISOR)
+  const bin = (await a.call('POST', '/api/bins', cookie, { name: 'TTN bin', lat: 43.7, lng: -79.4, deviceId: 'A84041000181C0DE' })).body
+  const ttn = (fCnt, fill, devEui = 'A84041000181C0DE', key = UPLINK) =>
+    fetch(`${server.base}/api/uplink`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Uplink-Secret': key },
+      body: JSON.stringify({
+        end_device_ids: { device_id: 'eui-a84041000181c0de', dev_eui: devEui },
+        uplink_message: { ...(fCnt != null && { f_cnt: fCnt }), decoded_payload: { fillPercentage: fill, batteryPercentage: 77 } },
+      }),
+    }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))
+
+  assert.equal((await ttn(null, 64)).status, 200) // first frame after a join: TTN omits f_cnt 0
+  assert.equal((await ttn(null, 64)).body.status, 'duplicate', 'a retried frame 0 is still caught')
+  assert.equal((await ttn(1, 66)).body.status, 'accepted')
+  const live = (await a.call('GET', '/api/bins', cookie)).body.find((b) => b.id === bin.id)
+  assert.equal(live.fillPercentage, 66)
+  assert.equal(live.batteryPercentage, 77)
+
+  // Not usable, but still a 2xx so TTN doesn't pause the webhook for every sensor.
+  const stranger = await ttn(1, 50, '0000000000000001')
+  assert.deepEqual([stranger.status, stranger.body.status], [202, 'ignored'])
+  const broken = await ttn(2, '')
+  assert.deepEqual([broken.status, broken.body.status], [202, 'ignored'])
+  // 401, or 429 once the junk test above has used up this address's allowance.
+  assert.ok([401, 429].includes((await ttn(3, 70, undefined, 'wrong-secret-wrong-secret')).status), 'the secret is still required')
+})
+
+test('history reports counts and can be fetched in full', async () => {
+  const { cookie } = await a.login(SUPERVISOR)
+  const bin = (await a.call('POST', '/api/bins', cookie, { name: 'History bin', lat: 43.7, lng: -79.4, deviceId: 'SN-HIST' })).body
+  await a.uplink({ deviceId: 'SN-HIST', fillPercentage: 80, fCnt: 1 })
+  await a.call('POST', `/api/bins/${bin.id}/collect`, cookie, {})
+  const chart = (await a.call('GET', `/api/bins/${bin.id}/history?days=7`, cookie)).body
+  assert.deepEqual([chart.readings, chart.collections, chart.complete, chart.points.length], [2, 1, true, 2])
+  const full = (await a.call('GET', `/api/bins/${bin.id}/history?days=7&full=1`, cookie)).body
+  assert.equal(full.points.length, 2)
+})
+
 test('only failed logins count toward the lockout', async () => {
   const other = startServer() // own limiter state
   try {
@@ -234,4 +276,6 @@ test('misconfiguration stops the server from starting', async () => {
   assert.equal(await weak.exited, 1, 'production must refuse a short password')
   const same = startServer({ BINSIGHT_CREW_SECRET: SUPERVISOR })
   assert.equal(await same.exited, 1, 'crew and supervisor passwords must differ')
+  const retention = startServer({ BINSIGHT_RETENTION_DAYS: '7' })
+  assert.equal(await retention.exited, 1, 'retention shorter than the 30-day chart is refused')
 })

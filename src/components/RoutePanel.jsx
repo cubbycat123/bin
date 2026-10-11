@@ -58,7 +58,10 @@ export default function RoutePanel({ bins, onSelect }) {
               <button className="route-stop" onClick={() => onSelect(bin.id)}>
                 <span className={cx('stop-num', `bg--${bin.status}`)}>{i + 1}</span>
                 <span className="stop-info">
-                  <span className="bin-name">{bin.name}</span>
+                  <span className="bin-name">
+                    {bin.name}
+                    {bin.simulated && <span className="demo-label"> · Demo</span>}
+                  </span>
                   <span className="bin-address">
                     {bin.address} · {legs[i].toFixed(1)} km leg
                   </span>

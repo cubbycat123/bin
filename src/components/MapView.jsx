@@ -23,7 +23,7 @@ function pinIcon(bin, selected) {
   })
 }
 
-export default function MapView({ bins, selectedId, onSelect }) {
+export default function MapView({ bins, selectedId, onSelect, banner }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
   const markersRef = useRef(new Map())
@@ -78,16 +78,25 @@ export default function MapView({ bins, selectedId, onSelect }) {
 
     for (const bin of bins) {
       seen.add(bin.id)
-      const icon = pinIcon(bin, bin.id === selectedId)
+      const selected = bin.id === selectedId
+      // What the pin shows. Only a change here rebuilds it: every update used
+      // to replace every marker's DOM, which with a few hundred bins made the
+      // map stutter on each incoming reading.
+      const look = `${bin.status}|${Math.round(bin.fillPercentage)}|${selected}`
       let marker = markers.get(bin.id)
       if (!marker) {
-        marker = L.marker([bin.lat, bin.lng], { icon, title: bin.name })
+        marker = L.marker([bin.lat, bin.lng], { icon: pinIcon(bin, selected), title: bin.name })
         marker.on('click', () => onSelectRef.current(bin.id))
         marker.addTo(map)
+        marker.look = look
         markers.set(bin.id, marker)
       } else {
-        marker.setIcon(icon)
-        marker.setLatLng([bin.lat, bin.lng])
+        if (marker.look !== look) {
+          marker.setIcon(pinIcon(bin, selected))
+          marker.look = look
+        }
+        const at = marker.getLatLng()
+        if (at.lat !== bin.lat || at.lng !== bin.lng) marker.setLatLng([bin.lat, bin.lng])
       }
     }
     for (const [id, marker] of markers) {
@@ -110,6 +119,7 @@ export default function MapView({ bins, selectedId, onSelect }) {
   return (
     <div className="map-wrap">
       <div ref={containerRef} className="map-container" />
+      {banner && <div className="map-banner">{banner}</div>}
       <div className="map-legend">
         <span><i className="dot bg--ok" /> &lt;50% OK</span>
         <span><i className="dot bg--warning" /> 50–85% Warning</span>

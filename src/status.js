@@ -28,7 +28,10 @@ export function needsCollection(bin) {
 
 /** True if a bin needs a human to do something: collect it, check the
  * sensor, or swap the battery. Single source of truth for "does this count
- * as an alert?" so the sidebar badge can never disagree with the Alerts page. */
+ * as an alert?" so the sidebar badge can never disagree with the Alerts page.
+ * "Collect it" is needsCollection — the same rule as the crew's list, the
+ * route and the "Need pickup" count, so no two screens disagree on how many
+ * bins need emptying. */
 export function needsAttention(bin) {
-  return bin.status === 'full' || bin.status === 'offline' || bin.batteryPercentage < LOW_BATTERY_THRESHOLD
+  return needsCollection(bin) || bin.status === 'offline' || bin.batteryPercentage < LOW_BATTERY_THRESHOLD
 }

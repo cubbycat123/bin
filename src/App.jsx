@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 // One data layer: the live backend, via src/dataSource.js -> src/sensorApi.js.
 import { dataSource } from './dataSource'
 import { needsAttention } from './status'
@@ -12,6 +12,9 @@ import BinDetail from './components/BinDetail'
 import AddBinModal from './components/AddBinModal'
 import EmptyFleet from './components/EmptyFleet'
 import SimulateModal from './components/SimulateModal'
+import { FeedBanner } from './components/bits'
+
+const UNDO_MS = 5000
 
 const VIEW_TITLES = {
   dashboard: ['Network overview', 'Every monitored bin at a glance'],
@@ -47,6 +50,66 @@ export default function App({ onOpenWorklist }) {
   useEffect(() => dataSource.subscribe(setBins), [])
   useEffect(() => dataSource.subscribeStatus(setStatus), [])
 
+  // "Mark collected" with an undo window, same as the crew worklist. A
+  // supervisor's misclick used to record a pickup that never happened, and the
+  // reading log is append-only, so it could never be taken back. Now the save
+  // waits UNDO_MS; Undo cancels it; leaving or hiding the page sends it at once.
+  const [pendingCollect, setPendingCollect] = useState(null) // { id, name }
+  const pendingRef = useRef(null) // the same, plus its timer, for the handlers below
+
+  const commitCollect = (p) =>
+    attempt(dataSource.markCollected(p.id), `Marking "${p.name}" collected`)
+
+  const takePending = () => {
+    const p = pendingRef.current
+    if (!p) return null
+    clearTimeout(p.timer)
+    pendingRef.current = null
+    setPendingCollect(null)
+    return p
+  }
+
+  const collect = (bin) => {
+    // One undo at a time: a second click sends the first one now.
+    const previous = takePending()
+    if (previous) commitCollect(previous)
+    const p = { id: bin.id, name: bin.name }
+    p.timer = setTimeout(() => {
+      if (takePending()) commitCollect(p)
+    }, UNDO_MS)
+    pendingRef.current = p
+    setPendingCollect({ id: p.id, name: p.name })
+  }
+
+  const undoCollect = () => takePending()
+
+  // Logging out ends the session, after which a save can't go through: send a
+  // pending pickup first.
+  const logout = async () => {
+    const p = takePending()
+    if (p) await commitCollect(p)
+    dataSource.logout()
+  }
+
+  useEffect(() => {
+    const flush = () => {
+      const p = takePending()
+      if (p) commitCollect(p)
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', flush)
+      flush()
+    }
+    // takePending/commitCollect only use refs, setters and dataSource.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const selected = bins.find((b) => b.id === selectedId) ?? null
   useEffect(() => {
     if (selectedId && !selected) setSelectedId(null)
@@ -64,6 +127,8 @@ export default function App({ onOpenWorklist }) {
   // Nothing to render in any view until a device has reported. Held back until
   // the first response lands so the empty state doesn't flash on every load.
   const isEmpty = bins.length === 0 && (status.loaded || status.connection === 'offline')
+  // Demo bins only where the server allows them (off by default in production).
+  const openSimulate = status.simulation ? () => setShowSimulate(true) : undefined
 
   return (
     <div className="app">
@@ -73,24 +138,36 @@ export default function App({ onOpenWorklist }) {
         alertCount={alertCount}
         connection={status.connection}
         onOpenWorklist={onOpenWorklist}
+        onLogout={logout}
       />
       <div className="main">
-        <Topbar title={title} subtitle={subtitle} bins={bins} onAdd={() => setShowAdd(true)} onSimulate={() => setShowSimulate(true)} />
+        <Topbar title={title} subtitle={subtitle} bins={bins} onAdd={() => setShowAdd(true)} onSimulate={openSimulate} />
         <div className={view === 'map' && !isEmpty ? 'content content--map' : 'content'}>
           {isEmpty ? (
-            <EmptyFleet connection={status.connection} onAdd={() => setShowAdd(true)} onSimulate={() => setShowSimulate(true)} />
+            <EmptyFleet connection={status.connection} onAdd={() => setShowAdd(true)} onSimulate={openSimulate} />
           ) : (
             <>
+              {status.connection === 'offline' && view !== 'map' && <FeedBanner since={status.offlineSince} />}
               {view === 'dashboard' && <Dashboard bins={bins} onSelect={setSelectedId} />}
               {view === 'map' && (
-                <Suspense fallback={<div role="status">Loading map…</div>}><MapView bins={bins} selectedId={selectedId} onSelect={setSelectedId} /></Suspense>
+                <Suspense fallback={<div role="status">Loading map…</div>}>
+                  <MapView
+                    bins={bins}
+                    selectedId={selectedId}
+                    onSelect={setSelectedId}
+                    banner={status.connection === 'offline' ? <FeedBanner since={status.offlineSince} /> : null}
+                  />
+                </Suspense>
               )}
               {view === 'alerts' && (
                 <AlertsPanel
-                  bins={bins}
+                  bins={pendingCollect ? bins.filter((b) => b.id !== pendingCollect.id) : bins}
                   onSelect={setSelectedId}
                   onLocate={locate}
-                  onCollect={(id) => attempt(dataSource.markCollected(id), 'Marking the bin emptied')}
+                  onCollect={(id) => {
+                    const bin = bins.find((b) => b.id === id)
+                    if (bin) collect(bin)
+                  }}
                 />
               )}
               {view === 'route' && <RoutePanel bins={bins} onSelect={setSelectedId} />}
@@ -103,7 +180,8 @@ export default function App({ onOpenWorklist }) {
         <BinDetail
           bin={selected}
           onClose={() => setSelectedId(null)}
-          onCollect={() => attempt(dataSource.markCollected(selected.id), 'Marking the bin emptied')}
+          onCollect={() => collect(selected)}
+          collectPending={pendingCollect?.id === selected.id}
           onRemove={() => {
             if (window.confirm(`Remove "${selected.name}" from the network?`)) {
               // Close the panel only once the server agrees; if it refuses,
@@ -116,10 +194,23 @@ export default function App({ onOpenWorklist }) {
         />
       )}
 
-      {actionError && (
-        <div className="action-error" role="alert">
-          <span>{actionError}</span>
-          <button onClick={() => setActionError(null)}>Dismiss</button>
+      {(actionError || pendingCollect) && (
+        <div className="toast-stack">
+          {actionError && (
+            <div className="action-error" role="alert">
+              <span>{actionError}</span>
+              <button onClick={() => setActionError(null)}>Dismiss</button>
+            </div>
+          )}
+          {pendingCollect && (
+            <div className="action-toast" role="status" key={pendingCollect.id}>
+              <span>
+                <b>{pendingCollect.name}</b> marked collected
+              </span>
+              <button onClick={undoCollect}>Undo</button>
+              <span className="action-toast-bar" />
+            </div>
+          )}
         </div>
       )}
 

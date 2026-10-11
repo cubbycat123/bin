@@ -42,7 +42,7 @@ import {
   SESSION_COOKIE,
   SESSION_TTL_MS,
 } from './session.js'
-import { DB_PATH } from './db.js'
+import { DB_PATH, db } from './db.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DIST_DIR = path.join(__dirname, '..', 'dist')
@@ -50,6 +50,19 @@ const PORT = process.env.PORT || 8787
 const OFFLINE_SWEEP_MS = 60 * 1000
 const SIMULATION_INTERVAL_MS = 60 * 1000
 const MAX_SIMULATED_BINS = 100
+
+// Demo bins are for trying the app out. On a real deployment they would sit in
+// the same lists as real bins, and a crew could be routed to one, so they're
+// off by default in production. BINSIGHT_ENABLE_SIMULATION=true/false
+// overrides the default either way.
+function parseFlag(raw, fallback) {
+  if (raw == null || raw.trim() === '') return fallback
+  if (/^(1|true|yes|on)$/i.test(raw.trim())) return true
+  if (/^(0|false|no|off)$/i.test(raw.trim())) return false
+  console.error(`[server] BINSIGHT_ENABLE_SIMULATION must be true or false (got "${raw}") — refusing to start.`)
+  process.exit(1)
+}
+const SIMULATION_ENABLED = parseFlag(process.env.BINSIGHT_ENABLE_SIMULATION, !IS_PRODUCTION)
 
 // Refuses to boot if BINSIGHT_UPLINK_SECRET or BINSIGHT_DASHBOARD_SECRET is
 // missing — see server/auth.js and server/session.js.
@@ -308,7 +321,7 @@ app.post('/api/login', loginLimiter, (req, res) => {
     maxAge: SESSION_TTL_MS,
     path: '/',
   })
-  res.json({ status: 'ok', role: result.role })
+  res.json({ status: 'ok', role: result.role, simulation: SIMULATION_ENABLED })
 })
 
 // Logging out ends the session on the server, not just in this browser: the
@@ -332,7 +345,7 @@ app.post('/api/logout', (req, res) => {
 // someone refreshed. The role comes back here because the cookie is httpOnly:
 // the page can't read it, and needs it to decide which screens to offer.
 app.get('/api/session', requireDashboardAuth, (req, res) => {
-  res.json({ status: 'ok', role: req.session.role })
+  res.json({ status: 'ok', role: req.session.role, simulation: SIMULATION_ENABLED })
 })
 
 // --- REST API ---------------------------------------------------------
@@ -350,18 +363,24 @@ app.get('/api/bins', requireDashboardAuth, (req, res) => {
 // hardware bins. A dedicated database flag keeps the timer from ever
 // changing a real sensor's readings.
 app.post('/api/simulations', requireDashboardAuth, requireRole('supervisor'), (req, res, next) => {
+  if (!SIMULATION_ENABLED) {
+    return res.status(403).json({ error: 'Demo bins are turned off on this server (BINSIGHT_ENABLE_SIMULATION).' })
+  }
   const count = Number(req.body?.count)
   if (!Number.isInteger(count) || count < 1 || count > 50) {
     return res.status(400).json({ error: 'Choose between 1 and 50 simulated bins.' })
   }
-  const existing = store.getBins().filter((bin) => bin.simulated).length
-  if (existing + count > MAX_SIMULATED_BINS) {
+  const demos = store.getBins().filter((bin) => bin.simulated)
+  if (demos.length + count > MAX_SIMULATED_BINS) {
     return res.status(400).json({ error: `Maximum ${MAX_SIMULATED_BINS} simulated bins at once.` })
   }
+  // Number on from the highest existing demo bin, not from how many there are:
+  // after deleting "Demo bin 2" of 3, counting would hand out a second "Demo bin 3".
+  const highest = Math.max(0, ...demos.map((bin) => Number(/^Demo bin (\d+)$/.exec(bin.name)?.[1]) || 0))
   try {
     const created = []
     for (let i = 0; i < count; i++) {
-      const number = existing + i + 1
+      const number = highest + i + 1
       const bin = store.addBin({
         name: `Demo bin ${number}`,
         address: 'Yorkdale area · simulation',
@@ -486,24 +505,71 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'internal error' })
 })
 
-setInterval(() => {
-  for (const bin of store.sweepOffline()) broadcastBin(bin)
-}, OFFLINE_SWEEP_MS)
+// Background jobs. An exception thrown inside a timer isn't caught by Express —
+// it would take the whole server down (and every crew's live feed with it) over
+// one bad tick. Log it and let the next tick try again.
+function every(ms, name, job) {
+  return setInterval(() => {
+    try {
+      job()
+    } catch (err) {
+      console.error(`[server] ${name} failed, will retry next tick:`, err)
+    }
+  }, ms)
+}
 
-setInterval(() => {
-  for (const bin of store.getBins()) {
-    if (!bin.simulated) continue
-    const fill = bin.fillPercentage >= 98
-      ? 4 + Math.random() * 8
-      : Math.min(100, bin.fillPercentage + 1.5 + Math.random() * 2.5)
-    const result = receiveUplink({
-      deviceId: bin.deviceId,
-      fillPercentage: Number(fill.toFixed(1)),
-      batteryPercentage: Math.max(1, Number((bin.batteryPercentage - 0.01).toFixed(1))),
-    }, { source: 'simulation' })
-    if (result.status === 'accepted') broadcastBin(result.bin)
+every(OFFLINE_SWEEP_MS, 'offline sweep', () => {
+  for (const bin of store.sweepOffline()) broadcastBin(bin)
+})
+
+if (SIMULATION_ENABLED) {
+  every(SIMULATION_INTERVAL_MS, 'demo-bin tick', () => {
+    for (const bin of store.getBins()) {
+      if (!bin.simulated) continue
+      const fill = bin.fillPercentage >= 98
+        ? 4 + Math.random() * 8
+        : Math.min(100, bin.fillPercentage + 1.5 + Math.random() * 2.5)
+      const result = receiveUplink({
+        deviceId: bin.deviceId,
+        fillPercentage: Number(fill.toFixed(1)),
+        batteryPercentage: Math.max(1, Number((bin.batteryPercentage - 0.01).toFixed(1))),
+      }, { source: 'simulation' })
+      if (result.status === 'accepted') broadcastBin(result.bin)
+    }
+  })
+}
+
+// Last-resort logging for anything that slips past the handlers above. A
+// rejected promise nobody awaited is logged and survives; a truly uncaught
+// exception leaves the process in an unknown state, so it's logged and the
+// process exits for the supervisor (systemd, Docker, the host) to restart.
+process.on('unhandledRejection', (reason) => {
+  console.error('[server] unhandled promise rejection:', reason)
+})
+process.on('uncaughtException', (err) => {
+  console.error('[server] uncaught exception, exiting:', err)
+  process.exit(1)
+})
+
+// Clean shutdown on Ctrl+C or a host's stop signal: stop taking connections,
+// tell open dashboards (they reconnect when the server is back), and close the
+// database so the last writes are checkpointed rather than left in the WAL.
+let shuttingDown = false
+function shutdown(signal) {
+  if (shuttingDown) return
+  shuttingDown = true
+  console.log(`[server] ${signal} received, shutting down`)
+  for (const client of wss.clients) client.close(1001, 'server shutting down')
+  httpServer.close()
+  try {
+    db.close()
+  } catch {
+    // already closed
   }
-}, SIMULATION_INTERVAL_MS)
+  setTimeout(() => process.exit(0), 500).unref()
+}
+process.on('SIGINT', () => shutdown('SIGINT'))
+process.on('SIGTERM', () => shutdown('SIGTERM'))
 
 httpServer.listen(PORT, () => {
   const count = store.getBins().length
@@ -511,6 +577,7 @@ httpServer.listen(PORT, () => {
   console.log(`  database   ${DB_PATH}`)
   console.log(`  registered ${count} device${count === 1 ? '' : 's'}`)
   console.log(`  logins     supervisor${crewLoginEnabled() ? ' + crew' : ' only (set BINSIGHT_CREW_SECRET to add a crew login)'}`)
+  console.log(`  demo bins  ${SIMULATION_ENABLED ? 'allowed' : 'off'} (BINSIGHT_ENABLE_SIMULATION)`)
   if (IS_PRODUCTION && TRUST_PROXY_HOPS === 0) {
     console.warn(
       '  [server] NODE_ENV=production but BINSIGHT_TRUST_PROXY is not set, so this assumes nothing\n' +

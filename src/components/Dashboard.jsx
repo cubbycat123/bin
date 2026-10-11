@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { StatusPill, FillBar } from './bits'
 import { IconBattery, IconClock } from '../icons'
 import { timeAgo, cx } from '../utils'
+import { useNow } from '../hooks'
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -17,7 +18,7 @@ const SORTS = {
   updated: (a, b) => b.lastUpdated - a.lastUpdated,
 }
 
-function BinCard({ bin, onClick }) {
+function BinCard({ bin, now, onClick }) {
   return (
     <button className="bin-card" onClick={onClick}>
       <div className="bin-card-top">
@@ -35,7 +36,7 @@ function BinCard({ bin, onClick }) {
         </span>
         <span className="meta-item">
           <IconClock width={13} height={13} />
-          {timeAgo(bin.lastUpdated)}
+          {timeAgo(bin.lastUpdated, now)}
         </span>
         <span className="type-tag">{bin.type}</span>
       </div>
@@ -46,6 +47,8 @@ function BinCard({ bin, onClick }) {
 export default function Dashboard({ bins, onSelect }) {
   const [filter, setFilter] = useState('all')
   const [sort, setSort] = useState('fill')
+  // One clock for every card, rather than a timer per card.
+  const now = useNow()
 
   const counts = Object.fromEntries(
     FILTERS.map((f) => [f.id, f.id === 'all' ? bins.length : bins.filter((b) => b.status === f.id).length]),
@@ -86,7 +89,7 @@ export default function Dashboard({ bins, onSelect }) {
       ) : (
         <div className="bin-grid">
           {shown.map((bin) => (
-            <BinCard key={bin.id} bin={bin} onClick={() => onSelect(bin.id)} />
+            <BinCard key={bin.id} bin={bin} now={now} onClick={() => onSelect(bin.id)} />
           ))}
         </div>
       )}

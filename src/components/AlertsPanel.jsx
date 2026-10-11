@@ -1,13 +1,18 @@
 import { StatusPill, FillBar } from './bits'
 import { IconAlert, IconWifiOff, IconBattery, IconCheck, IconMapPin } from '../icons'
 import { LOW_BATTERY_THRESHOLD } from '../config'
+import { needsCollection } from '../status'
+import { useNow } from '../hooks'
 import { timeAgo } from '../utils'
 
 function AlertRow({ bin, children, onSelect }) {
   return (
     <div className="alert-row">
       <button className="alert-row-main" onClick={() => onSelect(bin.id)}>
-        <span className="bin-name">{bin.name}</span>
+        <span className="bin-name">
+          {bin.name}
+          {bin.simulated && <span className="demo-label"> · Demo</span>}
+        </span>
         <span className="bin-address">{bin.address}</span>
       </button>
       {children}
@@ -16,9 +21,10 @@ function AlertRow({ bin, children, onSelect }) {
 }
 
 export default function AlertsPanel({ bins, onSelect, onLocate, onCollect }) {
-  const full = bins
-    .filter((b) => b.status === 'full')
-    .sort((a, b) => b.fillPercentage - a.fillPercentage)
+  const now = useNow()
+  // The same bins as the crew worklist and the route (needsCollection), worst
+  // first — not a stricter "full only" list that disagreed with them.
+  const full = bins.filter(needsCollection).sort((a, b) => b.fillPercentage - a.fillPercentage)
   const offline = bins.filter((b) => b.status === 'offline')
   const lowBattery = bins.filter(
     (b) => b.status !== 'offline' && b.batteryPercentage < LOW_BATTERY_THRESHOLD,
@@ -67,7 +73,7 @@ export default function AlertsPanel({ bins, onSelect, onLocate, onCollect }) {
           </h2>
           {offline.map((bin) => (
             <AlertRow key={bin.id} bin={bin} onSelect={onSelect}>
-              <span className="alert-row-note">Last signal {timeAgo(bin.lastUpdated)}</span>
+              <span className="alert-row-note">Last signal {timeAgo(bin.lastUpdated, now)}</span>
               <StatusPill status="offline" />
             </AlertRow>
           ))}

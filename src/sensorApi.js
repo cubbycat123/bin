@@ -28,7 +28,9 @@ const listeners = new Set()
 // `role` is what the logged-in session may do: 'supervisor', 'crew', or null
 // while unknown. The session cookie is httpOnly, so the page learns its role
 // from the server (GET /api/session, or the login response).
-let status = { connection: 'connecting', loaded: false, role: null }
+// `simulation`: whether this server allows demo bins (off by default in
+// production), so the page only offers the button where it works.
+let status = { connection: 'connecting', loaded: false, role: null, offlineSince: null, simulation: false }
 const statusListeners = new Set()
 
 let socket = null
@@ -83,7 +85,7 @@ function connect() {
 
   socket.onopen = () => {
     reconnectDelay = 1000
-    setStatus({ connection: 'live' })
+    setStatus({ connection: 'live', offlineSince: null })
     // The first session check may have failed while the server was down.
     if (!status.role) checkSession()
   }
@@ -96,7 +98,9 @@ function connect() {
     // logged in" via a real 401 response; this only avoids hammering a
     // socket that's going to keep failing the same way once that's known.
     if (!unauthorized) {
-      setStatus({ connection: 'offline' })
+      // offlineSince: when the data on screen stopped being live. Kept from
+      // the first failure, not reset by each failed reconnect attempt.
+      setStatus({ connection: 'offline', offlineSince: status.offlineSince ?? Date.now() })
       checkSession()
     }
     clearTimeout(reconnectTimer)
@@ -122,8 +126,8 @@ async function checkSession() {
       return
     }
     if (!res.ok) return
-    const { role } = await res.json()
-    if (role && role !== status.role) setStatus({ role })
+    const { role, simulation = false } = await res.json()
+    if (role && (role !== status.role || simulation !== status.simulation)) setStatus({ role, simulation })
   } catch {
     // Server unreachable — stay "offline"; the reconnect loop keeps trying.
   }
@@ -270,12 +274,12 @@ export const sensorApi = {
     if (res.status === 429) return { ok: false, reason: 'rate-limited' }
     if (res.status === 401) return { ok: false, reason: 'wrong' }
     if (!res.ok) return { ok: false, reason: 'server' }
-    const { role = null } = await res.json().catch(() => ({}))
+    const { role = null, simulation = false } = await res.json().catch(() => ({}))
 
     unauthorized = false
     reconnectDelay = 1000
     clearTimeout(reconnectTimer)
-    setStatus({ connection: 'connecting', role })
+    setStatus({ connection: 'connecting', role, simulation })
     connect()
     loadInitial()
     return { ok: true }

@@ -16,6 +16,22 @@ export function StatusPill({ status }) {
   )
 }
 
+/**
+ * Shown above any list of bins while the live feed is down. The bins on screen
+ * are whatever arrived last; without this, a crew could work from a list that
+ * stopped updating an hour ago and nothing would look different.
+ */
+export function FeedBanner({ since }) {
+  const at = since ? new Date(since).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : null
+  return (
+    <div className="feed-banner" role="status">
+      {/* No full stop straight after the time: some locales write "9:18 p.m." */}
+      <strong>Live updates stopped{at ? ` at ${at}` : ''}</strong> — fill levels may be out of date.
+      Reconnecting automatically…
+    </div>
+  )
+}
+
 export function FillBar({ value, status, big }) {
   const pct = Math.round(value)
   return (

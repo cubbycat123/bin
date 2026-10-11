@@ -13,6 +13,7 @@ import { StatusPill } from './bits'
 import { IconX, IconCheck, IconDownload, IconTrash, IconBattery, IconWifi, IconWifiOff } from '../icons'
 import { FULL_THRESHOLD } from '../config'
 import { dataSource } from '../dataSource'
+import { useDialog, useNow } from '../hooks'
 import { timeAgo, formatDateShort, formatDateTime, downloadCsv, cx, cssVar, statusColor } from '../utils'
 
 /** Pickups recorded in the visible history — the "Mark emptied" taps, which
@@ -23,10 +24,12 @@ function countCollections(points) {
   return points.filter((p) => p.source === 'collection').length
 }
 
-export default function BinDetail({ bin, onClose, onCollect, onRemove }) {
+export default function BinDetail({ bin, onClose, onCollect, onRemove, collectPending = false }) {
   const [rangeDays, setRangeDays] = useState(7)
   const [history, setHistory] = useState(null) // null while loading
   const [historyError, setHistoryError] = useState(null)
+  const now = useNow()
+  const panelRef = useDialog(onClose)
 
   // History lives on the server, not on the bin — a fleet snapshot would be
   // enormous if every bin dragged its readings along. Refetched when a new
@@ -72,12 +75,15 @@ export default function BinDetail({ bin, onClose, onCollect, onRemove }) {
       [
         // Both clocks: when the sensor took the reading, and when this server
         // received it. They differ whenever an uplink is delayed or replayed.
-        ['device_time', 'received_at', 'fill_percentage', 'battery_percentage'],
+        // `source` tells a recorded pickup ("collection", fill set to 0 by a
+        // person) apart from a sensor that actually measured 0.
+        ['device_time', 'received_at', 'fill_percentage', 'battery_percentage', 'source'],
         ...points.map((p) => [
           p.deviceTime ? new Date(p.deviceTime).toISOString() : '',
           new Date(p.receivedAt).toISOString(),
           p.fillPercentage,
           p.batteryPercentage ?? '',
+          p.source ?? '',
         ]),
       ],
     )
@@ -86,10 +92,17 @@ export default function BinDetail({ bin, onClose, onCollect, onRemove }) {
   return (
     <>
       <div className="detail-overlay" onClick={onClose} />
-      <aside className="detail-panel">
+      <aside
+        className="detail-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="bin-detail-title"
+        tabIndex={-1}
+        ref={panelRef}
+      >
         <header className="detail-header">
           <div>
-            <h2>{bin.name}</h2>
+            <h2 id="bin-detail-title">{bin.name}</h2>
             <span className="bin-address">{bin.address}</span>
           </div>
           <div className="detail-header-right">
@@ -116,7 +129,7 @@ export default function BinDetail({ bin, onClose, onCollect, onRemove }) {
             <div className="stat-tile">
               <span className="stat-value stat-value--sm">
                 {bin.status === 'offline' ? <IconWifiOff width={16} height={16} /> : <IconWifi width={16} height={16} />}
-                {timeAgo(bin.lastUpdated)}
+                {timeAgo(bin.lastUpdated, now)}
               </span>
               <span className="stat-label">Last signal</span>
             </div>
@@ -230,8 +243,10 @@ export default function BinDetail({ bin, onClose, onCollect, onRemove }) {
         </div>
 
         <footer className="detail-actions">
-          <button className="btn btn--primary" onClick={onCollect}>
-            <IconCheck width={15} height={15} /> Mark collected
+          {/* While the undo toast is up, show that it's done rather than
+              inviting a second click. */}
+          <button className="btn btn--primary" onClick={onCollect} disabled={collectPending}>
+            <IconCheck width={15} height={15} /> {collectPending ? 'Marked collected' : 'Mark collected'}
           </button>
           <button className="btn btn--ghost" onClick={exportCsv} disabled={points.length === 0}>
             <IconDownload width={15} height={15} /> Export CSV

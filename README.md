@@ -137,6 +137,11 @@ running. They stay saved after a restart. Simulation bins are separate from
 registered sensor bins; the timer only updates the former. To remove one,
 open its detail panel and use **Remove bin**.
 
+Demo bins are off by default when `NODE_ENV=production` (the button is hidden
+and the server refuses them), so fake bins can't end up on a real crew's list.
+`BINSIGHT_ENABLE_SIMULATION=true` turns them back on, e.g. for a sales demo
+server.
+
 ## Register a device and send a reading
 
 **1. Provision the bin.** Use the "Add bin" button in the app (after logging
@@ -269,6 +274,22 @@ rewritten, so a restart keeps the fleet and its full history.
 To wipe and start over, stop the server and delete `data/binsight.db` (plus
 its `-wal` / `-shm` sidecars).
 
+**Backups.** `npm run backup` writes a consistent copy to `data/backups/`
+(safe while the server is running) and keeps the newest 14
+(`BINSIGHT_BACKUP_DIR`, `BINSIGHT_BACKUP_KEEP`). Schedule it daily, and copy
+that folder somewhere other than this machine: a backup on the same disk
+doesn't survive the disk. To restore, stop the server and copy a backup over
+`data/binsight.db` (deleting the `-wal` / `-shm` files).
+
+## Tests
+
+`npm test` runs the server test suite (Node's built-in runner, no extra
+dependencies): ingest and frame-counter rules, pickup counting, input
+validation, and end-to-end checks against a real server process — logins and
+roles, logout, session expiry, WebSocket origin checks, rate limits, security
+headers. Each run uses throwaway secrets and databases, never your `.env` or
+data.
+
 ## Stack
 
 - React 18 + Vite (frontend)
@@ -313,6 +334,14 @@ Honest list of what a production deployment still needs:
   wired in.
 - **No retention policy.** `readings` grows forever. At ~30 uplinks/day/device
   that's fine for a long time, but it's not bounded.
+- **One noisy reading can flip a bin's status.** There's no smoothing or
+  hysteresis, so an ultrasonic sensor that briefly reads a lid or a passer-by
+  can mark a bin full (and back). Worth adding once real sensor data shows how
+  noisy the hardware is.
+- **No notifications.** Alerts only show in the dashboard; nothing emails or
+  texts anyone when a bin fills or a sensor dies.
+- **Browser tests aren't in the repo yet.** `npm test` covers the server; the
+  screens were checked with a real-browser walkthrough that isn't committed.
 - **Sensor payloads are pre-decoded.** The endpoint expects
   `fillPercentage`/`batteryPercentage`, not raw LoRaWAN base64. Decoding is
   configured in the network server (TTN payload formatters) or would be added

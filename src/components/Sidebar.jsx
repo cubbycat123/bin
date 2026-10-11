@@ -19,7 +19,7 @@ const CONNECTION = {
   offline: { label: 'Feed disconnected · retrying', modifier: 'down' },
 }
 
-export default function Sidebar({ view, onNavigate, alertCount, connection, onOpenWorklist }) {
+export default function Sidebar({ view, onNavigate, alertCount, connection, onOpenWorklist, onLogout }) {
   const feed = CONNECTION[connection] ?? CONNECTION.connecting
 
   return (
@@ -41,6 +41,7 @@ export default function Sidebar({ view, onNavigate, alertCount, connection, onOp
             className={cx('nav-item', view === id && 'nav-item--active')}
             onClick={() => onNavigate(id)}
             title={label}
+            aria-current={view === id ? 'page' : undefined}
           >
             <Icon />
             <span className="nav-label">{label}</span>
@@ -58,7 +59,7 @@ export default function Sidebar({ view, onNavigate, alertCount, connection, onOp
           <span className={cx('pulse-dot', feed.modifier && `pulse-dot--${feed.modifier}`)} />
           <span className="nav-label">{feed.label}</span>
         </div>
-        <button className="nav-item" onClick={() => dataSource.logout()} title="Log out">
+        <button className="nav-item" onClick={onLogout ?? (() => dataSource.logout())} title="Log out">
           <IconX />
           <span className="nav-label">Log out</span>
         </button>

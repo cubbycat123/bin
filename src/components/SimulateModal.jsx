@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { IconX } from '../icons'
+import { useDialog } from '../hooks'
 
 export default function SimulateModal({ onClose, onCreate }) {
   const [count, setCount] = useState('10')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  const dialogRef = useDialog(onClose)
 
   const submit = (event) => {
     event.preventDefault()
@@ -24,7 +26,7 @@ export default function SimulateModal({ onClose, onCreate }) {
   return (
     <>
       <div className="detail-overlay" onClick={onClose} />
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="simulate-title">
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="simulate-title" tabIndex={-1} ref={dialogRef}>
         <header className="modal-head">
           <h2 id="simulate-title">Simulate bins</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><IconX /></button>

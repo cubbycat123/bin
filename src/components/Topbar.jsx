@@ -1,5 +1,6 @@
 import { IconPlus } from '../icons'
 import { cx } from '../utils'
+import { needsCollection } from '../status'
 
 function Kpi({ label, value, tone }) {
   return (
@@ -12,7 +13,9 @@ function Kpi({ label, value, tone }) {
 
 export default function Topbar({ title, subtitle, bins, onAdd, onSimulate }) {
   const online = bins.filter((b) => b.status !== 'offline')
-  const fullCount = bins.filter((b) => b.status === 'full').length
+  // Same rule as the crew worklist and the route, so this number is the length
+  // of the list the crew actually sees.
+  const fullCount = bins.filter(needsCollection).length
   const offlineCount = bins.length - online.length
   const avgFill = online.length
     ? Math.round(online.reduce((s, b) => s + b.fillPercentage, 0) / online.length)
@@ -31,7 +34,11 @@ export default function Topbar({ title, subtitle, bins, onAdd, onSimulate }) {
         <Kpi label="Offline" value={offlineCount} tone={offlineCount > 0 ? 'off' : undefined} />
       </div>
       <div className="topbar-actions">
-        <button className="btn btn--ghost" onClick={onSimulate}>Simulate bins</button>
+        {onSimulate && (
+          <button className="btn btn--ghost" onClick={onSimulate}>
+            Simulate bins
+          </button>
+        )}
         <button className="btn btn--primary" onClick={onAdd}>
           <IconPlus width={16} height={16} />
           <span>Add bin</span>

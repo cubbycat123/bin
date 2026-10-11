@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { IconX, IconPlus } from '../icons'
+import { useDialog } from '../hooks'
 
 const TYPES = ['Public bin', 'Dumpster', 'Roll-off container']
 const NETWORKS = ['LoRaWAN', 'NB-IoT']
@@ -21,6 +22,7 @@ export default function AddBinModal({ onClose, onAdd }) {
   const [lng, setLng] = useState('')
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
+  const dialogRef = useDialog(onClose)
 
   const submit = (e) => {
     e.preventDefault()
@@ -60,9 +62,9 @@ export default function AddBinModal({ onClose, onAdd }) {
   return (
     <>
       <div className="detail-overlay" onClick={onClose} />
-      <div className="modal">
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="add-bin-title" tabIndex={-1} ref={dialogRef}>
         <header className="modal-head">
-          <h2>Register a bin</h2>
+          <h2 id="add-bin-title">Register a bin</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">
             <IconX />
           </button>
@@ -144,7 +146,11 @@ export default function AddBinModal({ onClose, onAdd }) {
             </label>
           </div>
 
-          {error && <p className="modal-error">{error}</p>}
+          {error && (
+            <p className="modal-error" role="alert">
+              {error}
+            </p>
+          )}
 
           <div className="modal-actions">
             <button type="button" className="btn btn--ghost" onClick={onClose}>

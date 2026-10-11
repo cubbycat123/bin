@@ -5,6 +5,7 @@ import { dataSource } from '../dataSource'
 import { COLLECTION_THRESHOLD } from '../config'
 import { needsCollection } from '../status'
 import { IconCheck, IconChevronLeft, IconWifiOff, Logo } from '../icons'
+import { FeedBanner } from './bits'
 
 const UNDO_MS = 5000
 const MAX_NAMED_OFFLINE = 5
@@ -180,6 +181,8 @@ export default function Worklist({ onBack }) {
         </span>
       </header>
 
+      {disconnected && !noFleet && <FeedBanner since={status.offlineSince} />}
+
       {failures.map((f) => (
         <div className="work-error" role="alert" key={f.id}>
           <span className="work-error-text">
@@ -224,7 +227,11 @@ export default function Worklist({ onBack }) {
             <li key={bin.id} className="work-row">
               <span className={`work-dot bg--${bin.status}`} />
               <div className="work-info">
-                <div className="work-name">{bin.name}</div>
+                <div className="work-name">
+                  {bin.name}
+                  {/* A demo bin isn't a real place: never let a crew drive to one unawares. */}
+                  {bin.simulated && <span className="demo-label"> · Demo</span>}
+                </div>
                 <div className="work-address">{bin.address}</div>
               </div>
               <div className="work-fill">{Math.round(bin.fillPercentage)}%</div>

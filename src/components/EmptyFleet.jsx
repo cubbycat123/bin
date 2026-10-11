@@ -46,15 +46,28 @@ export default function EmptyFleet({ connection, onAdd, onSimulate }) {
         <Logo width={30} height={30} />
       </span>
       <h2>No devices provisioned yet</h2>
-      <p className="fleet-empty-lead">
-        {BRAND.name} can show live sensor readings or a simulated fleet. Choose how many demo
-        bins to create, or register a real device.
-      </p>
-
-      <p className="fleet-empty-foot">Create a simulated fleet to explore the dashboard, or register a real bin.</p>
+      {/* onSimulate is absent when the server has demo bins turned off
+          (the default in production): offer only the real path then. */}
+      {onSimulate ? (
+        <>
+          <p className="fleet-empty-lead">
+            {BRAND.name} can show live sensor readings or a simulated fleet. Choose how many demo
+            bins to create, or register a real device.
+          </p>
+          <p className="fleet-empty-foot">Create a simulated fleet to explore the dashboard, or register a real bin.</p>
+        </>
+      ) : (
+        <p className="fleet-empty-lead">
+          Register a bin and its sensor ID. Its readings appear here as soon as the sensor reports.
+        </p>
+      )}
       <div className="fleet-empty-actions">
-        <button className="btn btn--primary" onClick={onSimulate}>Simulate bins</button>
-        <button className="btn btn--ghost" onClick={onAdd}>
+        {onSimulate && (
+          <button className="btn btn--primary" onClick={onSimulate}>
+            Simulate bins
+          </button>
+        )}
+        <button className={onSimulate ? 'btn btn--ghost' : 'btn btn--primary'} onClick={onAdd}>
           <IconPlus width={16} height={16} /> Register a bin
         </button>
       </div>

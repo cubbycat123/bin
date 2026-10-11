@@ -1207,6 +1207,14 @@ button {
 
 /* ---------------- detail panel ---------------- */
 
+/* Dialog containers take focus when they open (so Escape and screen readers
+   land in them) but aren't controls themselves: no focus ring around the
+   whole panel. */
+.detail-panel:focus,
+.modal:focus {
+  outline: none;
+}
+
 .detail-overlay {
   position: fixed;
   inset: 0;
@@ -1490,17 +1498,91 @@ button {
   line-height: 1.45;
 }
 
+/* Live feed down: the data on screen is frozen at the moment it dropped. */
+.feed-banner {
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-sm);
+  background: var(--warn-tint);
+  border: 1px solid var(--warn-line);
+  color: var(--warn);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.map-banner {
+  position: absolute;
+  top: var(--sp-3);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 32px));
+  z-index: 1000;
+}
+
+.map-banner .feed-banner {
+  margin: 0;
+}
+
+.worklist .feed-banner {
+  margin: var(--sp-4) 0 0;
+  font-size: 15px;
+}
+
 /* A dashboard action (mark emptied, remove bin) that the server didn't accept.
    Fixed and above the detail panel (1101) and modals (1102): most of these
    actions are taken from inside one, and an inline banner would sit dimmed
    behind the overlay. */
-.action-error {
+.toast-stack {
   position: fixed;
   bottom: max(16px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   width: min(520px, calc(100vw - 32px));
   z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/* "Mark collected" undo window on the dashboard — same idea as the crew
+   worklist's toast, sized for the desktop. */
+.action-toast {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--grey-0);
+  font-size: 13px;
+}
+
+.action-toast span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.action-toast button {
+  flex-shrink: 0;
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--radius-sm);
+  background: var(--grey-0);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.action-toast-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--grey-500);
+  animation: toastShrink 5s linear forwards;
+}
+
+.action-error {
   display: flex;
   align-items: center;
   gap: var(--sp-3);

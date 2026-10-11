@@ -11,7 +11,7 @@ import { mkdtempSync, mkdirSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { chromium } from 'playwright-core'
+import { launchBrowser } from './helpers.mjs'
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 if (!existsSync(path.join(root, 'dist', 'index.html'))) {
@@ -69,19 +69,6 @@ for (let i = 0; i < 100 && !up; i++) {
 if (!up) {
   console.error(`Server did not start:\n${serverLog}`)
   process.exit(1)
-}
-
-async function launchBrowser() {
-  const options = { headless: true }
-  if (process.env.BINSIGHT_E2E_BROWSER) return chromium.launch({ ...options, executablePath: process.env.BINSIGHT_E2E_BROWSER })
-  for (const channel of ['msedge', 'chrome']) {
-    try {
-      return await chromium.launch({ ...options, channel })
-    } catch {
-      // not installed; try the next one
-    }
-  }
-  throw new Error('No Edge or Chrome found. Install one, or set BINSIGHT_E2E_BROWSER to a Chromium-based browser.')
 }
 
 // --- seed a small realistic fleet through the real API

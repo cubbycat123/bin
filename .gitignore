@@ -3,6 +3,9 @@ dist
 .DS_Store
 *.local
 
+# The website's copy of the demo: build output (npm run build:demo)
+ad-website/public/demo/
+
 # Secrets — .env holds BINSIGHT_UPLINK_SECRET. .env.example is committed.
 .env
 

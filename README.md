@@ -141,6 +141,59 @@ and the server refuses them), so fake bins can't end up on a real crew's list.
 `BINSIGHT_ENABLE_SIMULATION=true` turns them back on, e.g. for a sales demo
 server.
 
+## The website and live demo
+
+`ad-website/` is the public website: the landing page for your domain. Its
+**live demo** is this app itself, built with `--mode demo`. In that build the
+data layer (`src/dataSource.js`) is swapped for an in-browser simulation
+(`src/demo/`), so the real dashboard and crew worklist run on a simulated fleet
+with no server, no password and no database. A visitor's taps never leave
+their browser. The dashboard and phone frames on the page share one simulation
+(a `SharedWorker`), so "Mark emptied" on the phone updates the dashboard like
+the real WebSocket does. The demo is published at `/demo/`.
+
+```bash
+npm install --prefix ad-website   # one-time: the website's own dependencies
+npm run site                      # builds the demo, previews the site at http://localhost:5174
+npm run demo                      # just the demo, with live reload: http://localhost:5173/demo/
+```
+
+**Before publishing**, fill in `ad-website/site.config.js`:
+
+- `url`: your domain, e.g. `'https://binsight.ca'` (for search engines and
+  link previews)
+- `email`: where pilot requests go (the form opens the visitor's email app,
+  addressed there)
+- `appUrl` (optional): where your real dashboard lives, e.g.
+  `'https://app.binsight.ca'`; adds "Sign in" to the menu
+
+`npm run build:site` refuses to build until `url` and `email` are set, so the
+site can't go live with a form that sends nowhere. It writes the finished site,
+demo included, to `ad-website/dist/`.
+
+### Putting it on your domain
+
+The website is plain static files, so any static host works. Netlify and
+Cloudflare Pages are free for this and give you HTTPS automatically:
+
+1. Create a site from this GitHub repo with:
+   - **Build command:** `npm ci && npm ci --prefix ad-website && npm run build:site`
+   - **Publish directory:** `ad-website/dist`
+   - **Environment variable:** `NODE_VERSION` = `22`
+2. In the host's **Domains** settings, add your domain (and `www.` if you
+   want it), then add the DNS records it shows you at the registrar where you
+   bought the domain. HTTPS turns on by itself once DNS has updated, usually
+   within an hour.
+3. Every push to `main` then rebuilds and republishes the site.
+
+The dashboard (`npm run server`) is a separate thing to host. It needs a
+server that runs Node (see the deploy checklist above), usually on a
+subdomain such as `app.yourdomain`. Put that address in `appUrl`.
+
+**Screenshots** on the page are taken from the demo, so they always show the
+real app. After changing how the dashboard looks, run `npm run site:screenshots`
+(uses your Edge or Chrome) and commit the new images in `ad-website/src/assets/`.
+
 ## Register a device and send a reading
 
 **1. Provision the bin.** Use the "Add bin" button in the app (after logging
@@ -337,7 +390,19 @@ roles, logout, and what the crew sees when the server drops. It prints where
 it saved screenshots. Set `BINSIGHT_E2E_BROWSER` to a browser's path to use a
 different one.
 
-Both use throwaway secrets and databases, never your `.env` or data.
+`npm run test:site` builds the website into a temporary folder with test
+settings and checks it in the same browser, at desktop and phone sizes:
+- the build refuses missing settings;
+- tags, robots.txt and sitemap carry the domain;
+- the demo loads only when it's scrolled near, and a tap on the phone reaches
+  the dashboard;
+- the price calculator, the pilot form and the email it writes;
+- the 404 page;
+- nothing scrolls sideways or stays hidden, including with reduced motion or
+  JavaScript off;
+- no console errors.
+
+These use throwaway secrets and databases, never your `.env` or data.
 
 ## Stack
 
@@ -347,6 +412,8 @@ Both use throwaway secrets and databases, never your `.env` or data.
 - SQLite via `node:sqlite`
 - Recharts (fill-level history charts)
 - Leaflet + MapLibre + OpenFreeMap basemap (map view — no API key; see Map setup)
+- Website (`ad-website/`): plain HTML, CSS and a little JavaScript, built with
+  Vite; self-hosted fonts (Inter Tight, Instrument Serif); no tracking
 
 Business rules (status thresholds 50% / 85%, low-battery cutoff, offline
 timeout, brand name) live in `src/config.js`. Status derivation lives in

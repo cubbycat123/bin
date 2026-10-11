@@ -13,7 +13,13 @@
     "preview": "vite preview",
     "test": "node --test \"test/*.test.js\"",
     "test:e2e": "vite build && node test/e2e/walkthrough.mjs",
-    "backup": "node server/backup.js"
+    "backup": "node server/backup.js",
+    "demo": "vite --mode demo",
+    "build:demo": "vite build --mode demo",
+    "site": "npm run build:demo && npm --prefix ad-website run dev",
+    "build:site": "npm run build:demo && npm --prefix ad-website run build",
+    "site:screenshots": "npm run build:demo && node ad-website/scripts/screenshots.mjs",
+    "test:site": "npm run build:demo && node test/e2e/site.mjs"
   },
   "dependencies": {
     "@maplibre/maplibre-gl-leaflet": "^0.1.4",

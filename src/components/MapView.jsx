@@ -55,7 +55,10 @@ export default function MapView({ bins, selectedId, onSelect, banner }) {
   }, [])
 
   // fit to the fleet once on mount — after a tick, so the container has its
-  // real size (fitting a zero-height container zooms out to the whole world)
+  // real size (fitting a zero-height container zooms out to the whole world).
+  // Not animated: nobody needs to watch the opening view arrive, and leaving
+  // the map mid-animation made Leaflet's zoom timer fire on a removed map
+  // ("Cannot read properties of undefined (reading '_leaflet_pos')").
   useEffect(() => {
     const map = mapRef.current
     if (!map || bins.length === 0) return
@@ -63,7 +66,7 @@ export default function MapView({ bins, selectedId, onSelect, banner }) {
     map.setView(bounds.getCenter(), 13) // sane fallback view immediately
     const t = setTimeout(() => {
       map.invalidateSize()
-      map.fitBounds(bounds.pad(0.15), { maxZoom: 18 })
+      map.fitBounds(bounds.pad(0.15), { maxZoom: 18, animate: false })
     }, 60)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps

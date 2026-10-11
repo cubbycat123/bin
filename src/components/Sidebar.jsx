@@ -2,6 +2,7 @@ import { BRAND } from '../config'
 import { cx } from '../utils'
 import { Logo, IconGrid, IconMapPin, IconBell, IconTruck, IconClipboard, IconX } from '../icons'
 import { dataSource } from '../dataSource'
+import { IS_DEMO } from '../demo/isDemo'
 
 const NAV = [
   { id: 'dashboard', label: 'Dashboard', Icon: IconGrid },
@@ -15,9 +16,10 @@ const NAV = [
 // alive while its feed is down is worse than one that admits it.
 const CONNECTION = {
   connecting: { label: 'Connecting to sensor feed…', modifier: 'idle' },
-  live: { label: 'Live · sensor feed connected', modifier: null },
+  live: { label: IS_DEMO ? 'Live · simulated sensors' : 'Live · sensor feed connected', modifier: null },
   offline: { label: 'Feed disconnected · retrying', modifier: 'down' },
 }
+const LOG_OUT = IS_DEMO ? 'Exit demo' : 'Log out'
 
 export default function Sidebar({ view, onNavigate, alertCount, connection, onOpenWorklist, onLogout }) {
   const feed = CONNECTION[connection] ?? CONNECTION.connecting
@@ -59,9 +61,9 @@ export default function Sidebar({ view, onNavigate, alertCount, connection, onOp
           <span className={cx('pulse-dot', feed.modifier && `pulse-dot--${feed.modifier}`)} />
           <span className="nav-label">{feed.label}</span>
         </div>
-        <button className="nav-item" onClick={onLogout ?? (() => dataSource.logout())} title="Log out">
+        <button className="nav-item nav-item--logout" onClick={onLogout ?? (() => dataSource.logout())} title={LOG_OUT}>
           <IconX />
-          <span className="nav-label">Log out</span>
+          <span className="nav-label">{LOG_OUT}</span>
         </button>
       </div>
     </aside>

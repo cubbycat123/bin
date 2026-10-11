@@ -1,19 +1,19 @@
 {
-  "name": "binsense-site",
+  "name": "binsight-site",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
-  "description": "BinSense marketing site — standalone project, independent of the dashboard app in the repo root.",
+  "description": "BinSight's public website: the landing page, with the live demo built into /demo/. Settings in site.config.js.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview"
   },
-  "dependencies": {
-    "gsap": "^3.13.0",
-    "motion": "^13.1.0"
-  },
   "devDependencies": {
     "vite": "^7.3.6"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter-tight": "^5.3.0",
+    "@fontsource/instrument-serif": "^5.3.0"
   }
 }

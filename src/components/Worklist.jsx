@@ -6,6 +6,7 @@ import { COLLECTION_THRESHOLD } from '../config'
 import { needsCollection } from '../status'
 import { IconCheck, IconChevronLeft, IconWifiOff, Logo } from '../icons'
 import { FeedBanner } from './bits'
+import { IS_DEMO } from '../demo/isDemo'
 
 const UNDO_MS = 5000
 const MAX_NAMED_OFFLINE = 5
@@ -164,7 +165,7 @@ export default function Worklist({ onBack }) {
           {/* Crew phones get shared and lost; logging out has to be one tap
               away, not behind a dashboard the crew can't open. */}
           <button className="worklist-back worklist-logout" onClick={signOut} disabled={signingOut}>
-            {signingOut ? 'Saving…' : 'Log out'}
+            {signingOut ? 'Saving…' : IS_DEMO ? 'Exit demo' : 'Log out'}
           </button>
         </div>
         <h1>Bin worklist</h1>

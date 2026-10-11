@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import 'leaflet/dist/leaflet.css'
 import './index.css'
@@ -7,11 +7,20 @@ import Worklist from './components/Worklist'
 import Login from './components/Login'
 import { Logo } from './icons'
 import { dataSource } from './dataSource'
+import { IS_DEMO } from './demo/isDemo'
+
+// The website's demo build says it's a demo, in a bar along the top.
+const DemoBar = IS_DEMO ? lazy(() => import('./demo/DemoBar')) : null
 
 // Tiny client-side router: '/worklist' (or '#/worklist') is the crew view,
 // everything else is the dashboard. pushState navigation keeps the page —
 // and therefore the one open WebSocket and its bin cache — alive across view
 // switches, so both views always show the same bins without reconnecting.
+// The demo is static files under /demo/, where only the hash form survives a
+// reload.
+const HOME = import.meta.env.BASE_URL
+const WORKLIST = IS_DEMO ? `${HOME}#/worklist` : '/worklist'
+
 function getRoute() {
   const path = window.location.pathname.replace(/\/+$/, '')
   if (path.endsWith('/worklist') || window.location.hash === '#/worklist') return 'worklist'
@@ -42,21 +51,32 @@ function Root() {
     setRoute(getRoute())
   }
 
-  if (status.connection === 'unauthorized') return <Login />
+  const screen =
+    status.connection === 'unauthorized' ? (
+      <Login />
+    ) : !status.role ? (
+      // Nothing is shown until the server says which role this session has, so
+      // a crew phone never flashes the supervisor dashboard. (The server
+      // enforces the roles regardless; this only decides which screens to offer.)
+      <Waiting offline={status.connection === 'offline'} />
+    ) : status.role === 'crew' ? (
+      // Crew logins get the worklist and nothing else: no way back to a
+      // dashboard whose buttons the server would refuse anyway.
+      <Worklist />
+    ) : route === 'worklist' ? (
+      <Worklist onBack={() => navigate(HOME)} />
+    ) : (
+      <App onOpenWorklist={() => navigate(WORKLIST)} />
+    )
 
-  // Nothing is shown until the server says which role this session has, so a
-  // crew phone never flashes the supervisor dashboard. (The server enforces
-  // the roles regardless; this only decides which screens to offer.)
-  if (!status.role) return <Waiting offline={status.connection === 'offline'} />
-
-  // Crew logins get the worklist and nothing else: no way back to a dashboard
-  // whose buttons the server would refuse anyway.
-  if (status.role === 'crew') return <Worklist />
-
-  return route === 'worklist' ? (
-    <Worklist onBack={() => navigate('/')} />
-  ) : (
-    <App onOpenWorklist={() => navigate('/worklist')} />
+  if (!DemoBar) return screen
+  return (
+    <>
+      <Suspense fallback={null}>
+        <DemoBar />
+      </Suspense>
+      {screen}
+    </>
   )
 }
 

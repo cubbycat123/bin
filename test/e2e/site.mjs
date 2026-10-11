@@ -1,0 +1,210 @@
+// Real-browser checks for the public website (ad-website/) and its live demo:
+// builds the site into a temporary folder with test settings, serves it the way
+// a static host would, and drives it in your installed Edge or Chrome.
+//
+// Run with `npm run test:site` (builds the demo first). Your site.config.js is
+// left alone and ad-website/dist/ isn't touched.
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { launchBrowser, serveStatic } from './helpers.mjs'
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
+const siteDir = path.join(root, 'ad-website')
+if (!existsSync(path.join(siteDir, 'public', 'demo', 'index.html'))) {
+  console.error('No demo build in ad-website/public/demo. Run `npm run test:site`, which builds it first.')
+  process.exit(1)
+}
+
+const SITE_URL = 'https://binsight.test'
+const SITE_EMAIL = 'pilots@binsight.test'
+const workDir = mkdtempSync(path.join(tmpdir(), 'binsight-site-'))
+const out = path.join(workDir, 'dist')
+const shots = path.join(workDir, 'screenshots')
+mkdirSync(shots)
+
+let failures = 0
+const check = (label, ok, detail = '') => {
+  if (!ok) failures++
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${detail ? `  -> ${detail}` : ''}`)
+}
+
+const vite = path.join(root, 'ad-website', 'node_modules', 'vite', 'bin', 'vite.js')
+const build = (env) =>
+  spawnSync(process.execPath, [vite, 'build', '--outDir', out, '--emptyOutDir'], {
+    cwd: siteDir,
+    env: { ...process.env, ...env },
+    encoding: 'utf8',
+  })
+
+// --- the build refuses a site that can't take pilot requests
+const refused = build({ SITE_URL: 'not a domain', SITE_EMAIL: 'nobody' })
+check('build refuses a bad domain and email', refused.status !== 0 && /site\.config\.js/.test(refused.stderr + refused.stdout))
+
+const built = build({ SITE_URL, SITE_EMAIL, SITE_APP_URL: '' })
+check('site builds with real settings', built.status === 0, built.status === 0 ? '' : (built.stderr || built.stdout).slice(-600))
+if (built.status !== 0) process.exit(1)
+
+// --- what the build wrote
+const html = readFileSync(path.join(out, 'index.html'), 'utf8')
+const notFoundHtml = readFileSync(path.join(out, '404.html'), 'utf8')
+check('no settings placeholders left', !/%SITE_|%YEAR%/.test(html + notFoundHtml))
+check('canonical and link-preview tags use the domain', html.includes(`<link rel="canonical" href="${SITE_URL}/"`) && html.includes(`content="${SITE_URL}/og.jpg"`))
+check('contact address on the page', html.includes(`mailto:${SITE_EMAIL}`))
+check('no "Sign in" without a dashboard address', !/>Sign in</.test(html))
+check('robots.txt and sitemap.xml point at the domain',
+  readFileSync(path.join(out, 'robots.txt'), 'utf8').includes(`${SITE_URL}/sitemap.xml`) &&
+  readFileSync(path.join(out, 'sitemap.xml'), 'utf8').includes(`<loc>${SITE_URL}/</loc>`))
+check('demo and link-preview image shipped', existsSync(path.join(out, 'demo', 'index.html')) && existsSync(path.join(out, 'og.jpg')))
+
+const site = await serveStatic(out)
+const browser = await launchBrowser()
+const problems = []
+let mailto = null
+function watch(page, who) {
+  page.on('console', (m) => m.type() === 'error' && problems.push(`[${who}] ${m.text().slice(0, 200)}`))
+  page.on('pageerror', (e) => problems.push(`[${who}] page error: ${e.message.slice(0, 200)}`))
+  page.on('requestfailed', (r) => {
+    // A headless browser has no email app, so the pilot form's hand-over
+    // "fails": that's where the message it wrote can be read back.
+    if (r.url().startsWith('mailto:')) mailto = r.url()
+    // Map tiles come from OpenFreeMap; the demo works without them.
+    else if (!/openfreemap|openmaptiles/.test(r.url())) problems.push(`[${who}] request failed: ${r.url().slice(0, 120)}`)
+  })
+}
+const scrollThrough = async (page) => {
+  const height = await page.evaluate(() => document.body.scrollHeight)
+  for (let y = 0; y < height; y += 500) {
+    await page.evaluate((y) => window.scrollTo(0, y), y)
+    await page.waitForTimeout(120)
+  }
+}
+
+try {
+  // --- desktop
+  const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  watch(desktop, 'desktop')
+  await desktop.goto(`${site.url}/`)
+  await desktop.waitForTimeout(1500)
+  check('landing page title', /BinSight/.test(await desktop.title()))
+  check('headline visible', await desktop.locator('h1').isVisible())
+  check('no sideways scrolling at 1440px', (await desktop.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0)
+  const brokenAnchors = await desktop.evaluate(() =>
+    [...document.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute('href')).filter((h) => h.length > 1 && !document.querySelector(h)),
+  )
+  check('every in-page link has a target', brokenAnchors.length === 0, brokenAnchors.join(', '))
+  await desktop.screenshot({ path: path.join(shots, 'desktop-hero.png') })
+
+  // The demo frames load as the section comes near, not before.
+  check('demo not loaded before it is needed', (await desktop.locator('.frame iframe').count()) === 0)
+  await desktop.locator('#demo').scrollIntoViewIfNeeded()
+  await desktop.waitForFunction(() => document.querySelectorAll('.frame.is-loaded').length === 2, null, { timeout: 15000 }).catch(() => {})
+  check('both demo frames load on desktop', (await desktop.locator('.frame.is-loaded').count()) === 2)
+
+  const dash = desktop.frameLocator('.demo-browser iframe')
+  const phone = desktop.frameLocator('.demo-phone iframe')
+  await dash.locator('.kpi-value').first().waitFor({ timeout: 10000 })
+  await phone.locator('.work-row').first().waitFor({ timeout: 10000 })
+  check('embedded demo has no demo bar or exit button',
+    (await dash.locator('.demo-bar').count()) === 0 && !(await phone.locator('.worklist-logout').isVisible()))
+  const first = (await phone.locator('.work-row .work-name').first().textContent()).trim()
+  await phone.locator('.work-row .work-btn').first().click()
+  await desktop.waitForTimeout(5800)
+  // Emptied: 0%, or a point or two if its sensor has reported since.
+  const fill = await dash.locator('.bin-card', { hasText: first }).locator('.fillbar-num').textContent().catch(() => '')
+  check('a tap on the phone reaches the dashboard', parseInt(fill, 10) < 10, `${first} reads ${fill}`)
+  await desktop.locator('#demo').screenshot({ path: path.join(shots, 'desktop-demo.png') })
+
+  // Pricing is arithmetic on the published prices.
+  await desktop.locator('#calc-bins').fill('35')
+  check('price calculator', (await desktop.locator('#calc-once').textContent()) === '$3,500' && (await desktop.locator('#calc-month').textContent()) === '$350')
+
+  // The pilot form checks itself, then hands over to the email app.
+  await desktop.locator('#pilot').scrollIntoViewIfNeeded()
+  await desktop.locator('#pilot-form button[type=submit]').click()
+  check('empty pilot form says what is missing',
+    /fill in/i.test(await desktop.locator('#form-status').textContent()) &&
+    (await desktop.evaluate(() => document.activeElement?.id)) === 'f-name')
+  await desktop.locator('#f-name').fill('Sam Rivera')
+  await desktop.locator('#f-org').fill('Example College')
+  await desktop.locator('#f-email').fill('sam@example.org')
+  await desktop.locator('#f-type').selectOption('Mall')
+  await desktop.locator('#pilot-form button[type=submit]').click()
+  await desktop.waitForTimeout(300)
+  check('filled pilot form opens the email app', (await desktop.locator('#form-status').textContent()).includes(SITE_EMAIL))
+  const mail = mailto ? new URL(mailto) : null
+  check('the email is addressed and written',
+    mail?.pathname === SITE_EMAIL &&
+    /Example College/.test(mail.searchParams.get('subject')) &&
+    /Sam Rivera[\s\S]*sam@example\.org[\s\S]*Mall/.test(mail.searchParams.get('body')), mailto?.slice(0, 120))
+
+  await scrollThrough(desktop)
+  await desktop.waitForTimeout(1200)
+  const hidden = await desktop.evaluate(() => [...document.querySelectorAll('.reveal')].filter((el) => getComputedStyle(el).opacity !== '1').length)
+  check('everything has appeared after scrolling through', hidden === 0, `${hidden} still hidden`)
+  await desktop.screenshot({ path: path.join(shots, 'desktop-full.png'), fullPage: true })
+
+  // --- phone
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  watch(mobile, 'mobile')
+  await mobile.goto(`${site.url}/`)
+  await mobile.waitForTimeout(1200)
+  check('no sideways scrolling on a phone', (await mobile.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0)
+  await mobile.screenshot({ path: path.join(shots, 'mobile-hero.png') })
+  await mobile.locator('#demo').scrollIntoViewIfNeeded()
+  await mobile.waitForFunction(() => document.querySelector('.demo-phone .frame.is-loaded'), null, { timeout: 15000 }).catch(() => {})
+  check('phone gets the crew demo only', (await mobile.locator('.demo-phone iframe').count()) === 1 && (await mobile.locator('.demo-browser iframe').count()) === 0)
+  await mobile.locator('#demo').screenshot({ path: path.join(shots, 'mobile-demo.png') })
+  await scrollThrough(mobile)
+  await mobile.waitForTimeout(800)
+  await mobile.screenshot({ path: path.join(shots, 'mobile-full.png'), fullPage: true })
+
+  // --- the full-screen demo
+  const full = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  watch(full, 'demo')
+  await full.goto(`${site.url}/demo/`)
+  await full.locator('.demo-bar').waitFor({ timeout: 10000 })
+  check('full-screen demo says it is a demo', /Live demo/.test(await full.locator('.demo-bar').textContent()))
+  check('demo links back to the site', (await full.locator('.demo-bar a', { hasText: 'Back to site' }).getAttribute('href')) === '/')
+  await full.click('button[title="Map"]')
+  await full.locator('.bin-pin').first().waitFor({ timeout: 10000 })
+  check('demo map shows the bins', (await full.locator('.bin-pin').count()) >= 10)
+  await full.click('button[title="Dashboard"]')
+  await full.locator('text=Food court east').first().click()
+  await full.locator('.recharts-surface').waitFor({ timeout: 10000 })
+  check('demo bin history chart draws', await full.locator('.recharts-surface').isVisible())
+  await full.keyboard.press('Escape')
+  await full.click('.nav-item:has-text("Crew worklist")')
+  await full.locator('.work-row').first().waitFor()
+  check('worklist route survives a reload', await full.reload().then(() => full.locator('.work-row').first().waitFor({ timeout: 10000 })).then(() => true, () => false))
+  await full.locator('.demo-bar button', { hasText: 'Reset' }).click()
+  await full.waitForTimeout(500)
+  check('demo reset works', (await full.locator('.work-row').count()) > 0)
+
+  // --- a missing page
+  const res = await fetch(`${site.url}/no-such-page`)
+  check('unknown address gets the 404 page', res.status === 404 && /This bin is/.test(await res.text()))
+
+  // --- reduced motion and no JavaScript still show everything
+  const calm = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
+  await calm.goto(`${site.url}/`)
+  await calm.waitForTimeout(700)
+  check('reduced motion: hero shows at once', (await calm.evaluate(() => getComputedStyle(document.querySelector('h1')).opacity)) === '1')
+  const noJs = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 800 } })
+  const plain = await noJs.newPage()
+  await plain.goto(`${site.url}/`)
+  check('without JavaScript nothing is hidden',
+    (await plain.evaluate(() => [...document.querySelectorAll('.reveal')].every((el) => getComputedStyle(el).opacity === '1'))))
+
+  check('no console errors, page errors or failed requests', problems.length === 0, problems.slice(0, 5).join(' | '))
+} finally {
+  await browser.close()
+  await site.close()
+}
+
+console.log(`\nScreenshots: ${shots}`)
+console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed')
+if (!failures) rmSync(out, { recursive: true, force: true })
+process.exit(failures ? 1 : 0)

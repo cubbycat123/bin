@@ -1,0 +1,119 @@
+/* Demo build only (see DemoBar.jsx). Colours are the website's, so the bar
+   reads as the site's frame around the product rather than part of it. */
+
+:root {
+  --demo-bar-h: 40px;
+}
+
+.demo-bar {
+  height: var(--demo-bar-h);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px 0 16px;
+  background: #1d3326;
+  color: #f2eee5;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.demo-bar-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.demo-bar-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8fd18a;
+  box-shadow: 0 0 0 3px rgb(143 209 138 / 0.22);
+}
+
+.demo-bar-text {
+  color: rgb(242 238 229 / 0.72);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.demo-bar-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.demo-bar-actions a,
+.demo-bar-actions button {
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  padding: 6px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 160ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.demo-bar-actions a:active,
+.demo-bar-actions button:active {
+  transform: scale(0.97);
+}
+
+.demo-bar-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.demo-bar-actions .demo-bar-cta {
+  background: #f2eee5;
+  color: #1d3326;
+  font-weight: 600;
+  margin-left: 4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .demo-bar-actions a:hover,
+  .demo-bar-actions button:hover:not(:disabled) {
+    background: rgb(242 238 229 / 0.12);
+  }
+  .demo-bar-actions .demo-bar-cta:hover {
+    background: #ffffff;
+  }
+}
+
+.demo-bar :focus-visible {
+  outline: 2px solid #8fd18a;
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  .demo-bar-text {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .demo-bar-actions a:not(.demo-bar-cta) {
+    display: none;
+  }
+}
+
+/* Make room for the bar: the dashboard is exactly one screen tall. */
+.has-demo-bar .app {
+  height: calc(100dvh - var(--demo-bar-h));
+}
+.has-demo-bar .worklist {
+  min-height: calc(100dvh - var(--demo-bar-h));
+}
+
+/* In the website's frames, "Exit demo" would navigate the frame to the
+   website inside itself. */
+.demo-embedded .worklist-logout,
+.demo-embedded .nav-item--logout {
+  visibility: hidden;
+}

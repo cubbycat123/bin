@@ -110,6 +110,12 @@
 .has-demo-bar .worklist {
   min-height: calc(100dvh - var(--demo-bar-h));
 }
+/* A bin's panel opens under the bar, not over it, so Reset and the way back
+   to the site stay in reach while it's open. */
+.has-demo-bar .detail-overlay,
+.has-demo-bar .detail-panel {
+  top: var(--demo-bar-h);
+}
 
 /* In the website's frames, "Exit demo" would navigate the frame to the
    website inside itself. */

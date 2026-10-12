@@ -379,6 +379,10 @@ app.get('/api/bins', requireDashboardAuth, (req, res) => {
   res.json(store.getBins())
 })
 
+// Shown as-is on the dashboard and on crew phones: a crew can tap a bin that a
+// supervisor removed a moment earlier, and "unknown bin id" told them nothing.
+const NO_SUCH_BIN = 'This bin is no longer registered. A supervisor may have removed it.'
+
 // Demo bins use the same registry, reading history and WebSocket updates as
 // hardware bins. A dedicated database flag keeps the timer from ever
 // changing a real sensor's readings.
@@ -429,7 +433,7 @@ app.post('/api/simulations', requireDashboardAuth, requireRole('supervisor'), (r
 // ?full=1 returns every reading instead of a chart-sized summary (CSV export).
 app.get('/api/bins/:id/history', requireDashboardAuth, (req, res) => {
   const history = store.getHistory(req.params.id, { days: req.query.days, full: req.query.full === '1' })
-  if (history === null) return res.status(404).json({ error: 'unknown bin id' })
+  if (history === null) return res.status(404).json({ error: NO_SUCH_BIN })
   res.json(history)
 })
 
@@ -448,14 +452,14 @@ app.post('/api/bins', requireDashboardAuth, requireRole('supervisor'), (req, res
 
 app.delete('/api/bins/:id', requireDashboardAuth, requireRole('supervisor'), (req, res) => {
   const removed = store.removeBin(req.params.id)
-  if (!removed) return res.status(404).json({ error: 'unknown bin id' })
+  if (!removed) return res.status(404).json({ error: NO_SUCH_BIN })
   broadcast({ type: 'bin-removed', id: req.params.id })
   res.status(204).end()
 })
 
 app.post('/api/bins/:id/collect', requireDashboardAuth, (req, res) => {
   const bin = store.markCollected(req.params.id)
-  if (!bin) return res.status(404).json({ error: 'unknown bin id' })
+  if (!bin) return res.status(404).json({ error: NO_SUCH_BIN })
   broadcastBin(bin)
   res.json(bin)
 })
@@ -525,9 +529,19 @@ app.post('/api/uplink', uplinkJunkLimiter, requireUplinkAuth, uplinkLimiter, (re
 // Serving dist/ lets this one process be the whole deployment. In development
 // vite serves the app on :5173 and proxies /api and /ws here instead.
 
+// Built scripts and styles carry a hash of their contents in the name, so a
+// browser can keep them for good (a crew phone on mobile data doesn't fetch
+// them again each morning). index.html has no hash and is checked every time,
+// which is how a new build gets picked up.
+app.use('/assets', express.static(path.join(DIST_DIR, 'assets'), { immutable: true, maxAge: '1y' }))
 app.use(express.static(DIST_DIR))
 app.use((req, res, next) => {
   if (req.path.startsWith('/api')) return next()
+  // A file that isn't there (an old build's script, still asked for by a tab
+  // left open across an update) is a 404. Answering with the app's page made
+  // the browser try to run HTML as a script, which failed with an error that
+  // said nothing about what was wrong.
+  if (path.extname(req.path)) return res.status(404).type('text/plain').send('Not found')
 
   const indexHtml = path.join(DIST_DIR, 'index.html')
   if (!fs.existsSync(indexHtml)) {

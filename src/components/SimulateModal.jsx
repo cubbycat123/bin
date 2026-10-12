@@ -1,6 +1,18 @@
 import { useState } from 'react'
 import { IconX } from '../icons'
 import { useDialog } from '../hooks'
+import { IS_DEMO } from '../demo/isDemo'
+
+// The website's demo runs in the browser, sped up, and keeps nothing.
+const COPY = IS_DEMO
+  ? {
+      pace: 'Their fill levels update every few seconds.',
+      where: 'Demo bins are labelled and placed around the demo site. They disappear when you press Reset or leave the demo.',
+    }
+  : {
+      pace: 'Their fill levels update automatically every minute while the app is running.',
+      where: 'Demo bins are labelled and placed around the Yorkdale area. They stay saved when you restart the app.',
+    }
 
 export default function SimulateModal({ onClose, onCreate }) {
   const [count, setCount] = useState('10')
@@ -32,13 +44,13 @@ export default function SimulateModal({ onClose, onCreate }) {
           <button className="icon-btn" onClick={onClose} aria-label="Close"><IconX /></button>
         </header>
         <form className="modal-form" onSubmit={submit}>
-          <p>Choose how many demo bins to add. Their fill levels update automatically every minute while the app is running.</p>
+          <p>Choose how many demo bins to add. {COPY.pace}</p>
           <label>
             Number of bins
             <input autoFocus type="number" min="1" max="50" step="1" required value={count}
               onChange={(event) => setCount(event.target.value)} />
           </label>
-          <p>Demo bins are labelled and placed around the Yorkdale area. They stay saved when you restart the app.</p>
+          <p>{COPY.where}</p>
           {error && <p className="modal-error" role="alert">{error}</p>}
           <div className="modal-actions">
             <button type="button" className="btn btn--ghost" onClick={onClose}>Cancel</button>

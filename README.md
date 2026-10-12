@@ -158,6 +158,9 @@ npm run site                      # builds the demo, previews the site at http:/
 npm run demo                      # just the demo, with live reload: http://localhost:5173/demo/
 ```
 
+Previewing needs none of the settings below: `npm run site` works with them
+left blank (it fills in placeholders and says so in the terminal).
+
 **Before publishing**, fill in `ad-website/site.config.js`:
 
 - `url`: your domain, e.g. `'https://binsight.ca'` (for search engines and
@@ -381,7 +384,8 @@ doesn't survive the disk. To restore, stop the server and copy a backup over
 frame-counter rules, The Things Network format, pickup counting, history
 summaries, retention, input validation, and end-to-end checks against a real
 server process — logins and roles, logout, session expiry, WebSocket origin
-checks, rate limits, security headers.
+checks, rate limits, security headers, and a 404 (not the app's page) for a
+file that isn't there.
 
 `npm run test:e2e` builds the app and walks through it in your installed Edge
 or Chrome (headless), as a supervisor on a desktop and a crew member on a
@@ -396,6 +400,8 @@ settings and checks it in the same browser, at desktop and phone sizes:
 - tags, robots.txt and sitemap carry the domain;
 - the demo loads only when it's scrolled near, and a tap on the phone reaches
   the dashboard;
+- the full-screen demo: map, history, Reset (also with a bin open), and a map
+  that fails to download showing a message instead of a blank page;
 - the price calculator, the pilot form and the email it writes;
 - the 404 page;
 - nothing scrolls sideways or stays hidden, including with reduced motion or

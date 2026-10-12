@@ -12,6 +12,7 @@ import BinDetail from './components/BinDetail'
 import AddBinModal from './components/AddBinModal'
 import EmptyFleet from './components/EmptyFleet'
 import SimulateModal from './components/SimulateModal'
+import ErrorBoundary from './components/ErrorBoundary'
 import { FeedBanner } from './components/bits'
 
 const UNDO_MS = 5000
@@ -150,14 +151,18 @@ export default function App({ onOpenWorklist }) {
               {status.connection === 'offline' && view !== 'map' && <FeedBanner since={status.offlineSince} />}
               {view === 'dashboard' && <Dashboard bins={bins} onSelect={setSelectedId} />}
               {view === 'map' && (
-                <Suspense fallback={<div role="status">Loading map…</div>}>
-                  <MapView
-                    bins={bins}
-                    selectedId={selectedId}
-                    onSelect={setSelectedId}
-                    banner={status.connection === 'offline' ? <FeedBanner since={status.offlineSince} /> : null}
-                  />
-                </Suspense>
+                // The map's code downloads on first use; if that fails, say so
+                // here rather than taking the whole dashboard down with it.
+                <ErrorBoundary title="The map didn't load">
+                  <Suspense fallback={<div role="status">Loading map…</div>}>
+                    <MapView
+                      bins={bins}
+                      selectedId={selectedId}
+                      onSelect={setSelectedId}
+                      banner={status.connection === 'offline' ? <FeedBanner since={status.offlineSince} /> : null}
+                    />
+                  </Suspense>
+                </ErrorBoundary>
               )}
               {view === 'alerts' && (
                 <AlertsPanel

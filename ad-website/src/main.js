@@ -94,6 +94,8 @@ const INBOX = __SITE_EMAIL__
 
 form?.addEventListener('submit', (event) => {
   event.preventDefault()
+  // Spaces alone don't count as filling a field in.
+  for (const field of form.querySelectorAll('input, textarea')) field.value = field.value.trim()
   form.classList.add('was-validated')
   if (!form.checkValidity()) {
     const first = form.querySelector(':invalid')

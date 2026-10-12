@@ -113,6 +113,12 @@ test('security headers on every response', async () => {
   assert.equal(res.headers.get('x-powered-by'), null)
 })
 
+test('a missing file is a 404, not the app page served in its place', async () => {
+  const res = await fetch(`${server.base}/assets/MapView-gone1234.js`)
+  assert.equal(res.status, 404)
+  assert.doesNotMatch(res.headers.get('content-type'), /html/)
+})
+
 test('each password logs in as its role', async () => {
   const sup = await a.login(SUPERVISOR)
   assert.equal(sup.body.role, 'supervisor')
@@ -133,6 +139,11 @@ test('crew can work the list but not change the fleet', async () => {
   assert.equal((await a.call('DELETE', `/api/bins/${bin.id}`, crew.cookie)).status, 403)
   assert.equal((await a.call('POST', '/api/simulations', crew.cookie, { count: 1 })).status, 403)
   assert.equal((await a.call('DELETE', '/api/bins/bin-unknown', sup.cookie)).status, 404)
+  // A tap on a bin removed a moment ago: the phone shows this reason as-is.
+  assert.equal((await a.call('DELETE', `/api/bins/${bin.id}`, sup.cookie)).status, 204)
+  const late = await a.call('POST', `/api/bins/${bin.id}/collect`, crew.cookie, {})
+  assert.equal(late.status, 404)
+  assert.match(late.body.error, /no longer registered/)
 })
 
 test('logout ends the session on the server and closes its live connection', async () => {

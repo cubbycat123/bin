@@ -35,7 +35,10 @@ export default function RoutePanel({ bins, onSelect }) {
         <div className="route-summary">
           <IconTruck width={20} height={20} />
           <span>
-            <strong>{ordered.length} stops</strong> · {totalKm.toFixed(1)} km from {DEPOT.name} ·
+            <strong>
+              {ordered.length} stop{ordered.length === 1 ? '' : 's'}
+            </strong>{' '}
+            · {totalKm.toFixed(1)} km from {DEPOT.name} ·
             est. {estLiters.toLocaleString()} L collected
           </span>
         </div>
@@ -68,7 +71,7 @@ export default function RoutePanel({ bins, onSelect }) {
                 </span>
                 <span className="stop-fill">
                   <strong>{Math.round(bin.fillPercentage)}%</strong>
-                  <small>{Math.round((bin.fillPercentage / 100) * bin.capacityLiters)} L</small>
+                  <small>{Math.round((bin.fillPercentage / 100) * bin.capacityLiters).toLocaleString()} L</small>
                 </span>
                 <StatusPill status={bin.status} />
               </button>

@@ -24,6 +24,8 @@ export const TICK_MS = 4000
 // a demo left open in a tab doesn't end up with every bin red.
 const AUTO_EMPTY_AFTER = 90 * 1000
 const MAX_SIMULATED_BINS = 100
+// Word for word what the server says (server/index.js).
+const NO_SUCH_BIN = 'This bin is no longer registered. A supervisor may have removed it.'
 
 const TYPES = ['Public bin', 'Dumpster', 'Roll-off container']
 const CAPACITY = { 'Public bin': 120, Dumpster: 1100, 'Roll-off container': 3000 }
@@ -219,7 +221,7 @@ export function createSimulation({ random = Math.random, now = Date.now } = {}) 
 
   function collect(id) {
     const bin = bins.get(id)
-    if (!bin) throw new Error('bin not found')
+    if (!bin) throw new Error(NO_SUCH_BIN)
     const m = meta.get(id)
     // Idempotent like the server: a second tap with no reading in between
     // is the same pickup, not another one.
@@ -262,7 +264,7 @@ export function createSimulation({ random = Math.random, now = Date.now } = {}) 
 
     history(id, days = 30) {
       const m = meta.get(id)
-      if (!m) throw new Error('bin not found')
+      if (!m) throw new Error(NO_SUCH_BIN)
       const span = Math.min(Math.max(Number(days) || 30, 1), 3650)
       const since = now() - span * DAY
       const points = m.history.filter((p) => p.timestamp >= since)
@@ -332,7 +334,7 @@ export function createSimulation({ random = Math.random, now = Date.now } = {}) 
     },
 
     remove(id) {
-      if (!bins.delete(id)) throw new Error('bin not found')
+      if (!bins.delete(id)) throw new Error(NO_SUCH_BIN)
       meta.delete(id)
       emit({ type: 'bin-removed', id })
       return null

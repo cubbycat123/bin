@@ -145,6 +145,11 @@ button {
   display: flex;
 }
 
+/* "The map didn't load" (ErrorBoundary): a card, not a full-height panel. */
+.content--map > .fleet-empty {
+  align-self: flex-start;
+}
+
 /* ---------------- sidebar ---------------- */
 
 .sidebar {

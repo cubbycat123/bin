@@ -72,7 +72,9 @@ export function downloadCsv(filename, rows) {
   document.body.appendChild(a)
   a.click()
   a.remove()
-  URL.revokeObjectURL(url)
+  // Not straight away: some browsers (Safari, older Firefox) start reading the
+  // file only after click() returns, and a revoked link downloads nothing.
+  setTimeout(() => URL.revokeObjectURL(url), 10 * 1000)
 }
 
 export function cx(...parts) {

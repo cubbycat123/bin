@@ -53,7 +53,7 @@ test('marking a bin emptied records one pickup, however many taps', () => {
   assert.equal(sim.collect(bin.id).fillPercentage, 0)
   sim.collect(bin.id)
   assert.equal(sim.history(bin.id, 1).collections, before + 1)
-  assert.throws(() => sim.collect('bin-999'), /not found/)
+  assert.throws(() => sim.collect('bin-999'), /no longer registered/)
 })
 
 test('live readings rise, stop at 100, and an overflowing bin gets emptied', () => {
@@ -108,7 +108,7 @@ test('remove and reset tell listeners, like the server WebSocket', () => {
   const [first] = sim.snapshot()
   sim.remove(first.id)
   assert.ok(!sim.snapshot().some((b) => b.id === first.id))
-  assert.throws(() => sim.history(first.id), /not found/)
+  assert.throws(() => sim.history(first.id), /no longer registered/)
   sim.reset()
   assert.equal(sim.snapshot().length, 14)
   assert.deepEqual(messages, ['bin-removed', 'bins'])

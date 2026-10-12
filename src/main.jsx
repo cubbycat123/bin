@@ -5,6 +5,7 @@ import './index.css'
 import App from './App'
 import Worklist from './components/Worklist'
 import Login from './components/Login'
+import ErrorBoundary from './components/ErrorBoundary'
 import { Logo } from './icons'
 import { dataSource } from './dataSource'
 import { IS_DEMO } from './demo/isDemo'
@@ -51,7 +52,7 @@ function Root() {
     setRoute(getRoute())
   }
 
-  const screen =
+  const view =
     status.connection === 'unauthorized' ? (
       <Login />
     ) : !status.role ? (
@@ -68,6 +69,8 @@ function Root() {
     ) : (
       <App onOpenWorklist={() => navigate(WORKLIST)} />
     )
+  // A screen that fails to render shows a way out instead of a blank page.
+  const screen = <ErrorBoundary fullPage>{view}</ErrorBoundary>
 
   if (!DemoBar) return screen
   return (

@@ -1313,9 +1313,10 @@ section[id] {
   inset: 0 auto auto 0;
 }
 
-/* The alerts list is wide: a little smaller, so each bin's bar shows. */
+/* The alerts list is wide: a little smaller, so each bin's bar shows. In a
+   narrow card (tablets) smaller still, so the percentages aren't cut off. */
 .card--crop .card-media > img.img-wide {
-  width: 470px;
+  width: min(470px, 145%);
 }
 
 .card--detail {
@@ -1511,7 +1512,7 @@ section[id] {
 
 @media (max-width: 860px) {
   .price-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
   .calc {
     grid-column: span 2;
@@ -1522,6 +1523,10 @@ section[id] {
   .price {
     min-height: 180px;
     padding: 24px;
+  }
+  /* "$100" has to fit half a small phone's width. */
+  .price-figure {
+    font-size: clamp(2.5rem, 12vw, 3.4rem);
   }
 }
 

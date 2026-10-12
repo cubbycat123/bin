@@ -127,6 +127,9 @@ try {
   check('empty pilot form says what is missing',
     /fill in/i.test(await desktop.locator('#form-status').textContent()) &&
     (await desktop.evaluate(() => document.activeElement?.id)) === 'f-name')
+  await desktop.locator('#f-name').fill('   ')
+  await desktop.locator('#pilot-form button[type=submit]').click()
+  check('a name of only spaces is not a name', (await desktop.evaluate(() => document.activeElement?.id)) === 'f-name')
   await desktop.locator('#f-name').fill('Sam Rivera')
   await desktop.locator('#f-org').fill('Example College')
   await desktop.locator('#f-email').fill('sam@example.org')
@@ -175,6 +178,8 @@ try {
   await full.locator('text=Food court east').first().click()
   await full.locator('.recharts-surface').waitFor({ timeout: 10000 })
   check('demo bin history chart draws', await full.locator('.recharts-surface').isVisible())
+  check('the demo bar stays usable with a bin open',
+    await full.locator('.demo-bar button', { hasText: 'Reset' }).click({ timeout: 3000 }).then(() => true, () => false))
   await full.keyboard.press('Escape')
   await full.click('.nav-item:has-text("Crew worklist")')
   await full.locator('.work-row').first().waitFor()
@@ -182,6 +187,18 @@ try {
   await full.locator('.demo-bar button', { hasText: 'Reset' }).click()
   await full.waitForTimeout(500)
   check('demo reset works', (await full.locator('.work-row').count()) > 0)
+
+  // --- the map's code fails to download (lost signal, or an update replaced
+  // it): the dashboard says so and keeps working, rather than going blank.
+  const flaky = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  await flaky.route(/MapView-[^/]*\.js$/, (route) => route.abort())
+  await flaky.goto(`${site.url}/demo/`)
+  await flaky.locator('.bin-card').first().waitFor({ timeout: 10000 })
+  await flaky.click('button[title="Map"]')
+  const mapFailed = await flaky.locator('[role=alert]', { hasText: "The map didn't load" }).waitFor({ timeout: 5000 }).then(() => true, () => false)
+  await flaky.click('button[title="Dashboard"]')
+  check('a map that fails to load says so, and the rest still works', mapFailed && (await flaky.locator('.bin-card').count()) > 0)
+  await flaky.close()
 
   // --- a missing page
   const res = await fetch(`${site.url}/no-such-page`)

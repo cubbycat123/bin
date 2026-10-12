@@ -156,7 +156,17 @@ the real WebSocket does. The demo is published at `/demo/`.
 npm install --prefix ad-website   # one-time: the website's own dependencies
 npm run site                      # builds the demo, previews the site at http://localhost:5174
 npm run demo                      # just the demo, with live reload: http://localhost:5173/demo/
+npm run site:dashboard            # the site + your real dashboard and server, linked (below)
 ```
+
+**Trying the real dashboard from the site.** `npm run site:dashboard` starts
+the website, the dashboard (http://localhost:5173) and the server together,
+and adds **Sign in** to the site's menu and footer, pointing at that
+dashboard. Click it, log in with your supervisor password from `.env`, and
+use **Simulate bins** to fill it with demo bins (these are saved in your
+database; delete them like any other bin). Stop `npm run dev` first: this
+runs it for you. Only the local preview links to localhost; a published
+build uses `appUrl` below.
 
 Previewing needs none of the settings below: `npm run site` works with them
 left blank (it fills in placeholders and says so in the terminal).

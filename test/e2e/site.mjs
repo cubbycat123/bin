@@ -43,6 +43,11 @@ const build = (env) =>
 const refused = build({ SITE_URL: 'not a domain', SITE_EMAIL: 'nobody' })
 check('build refuses a bad domain and email', refused.status !== 0 && /site\.config\.js/.test(refused.stderr + refused.stdout))
 
+// With a dashboard address, "Sign in" links to it (menu and footer).
+const withApp = build({ SITE_URL, SITE_EMAIL, SITE_APP_URL: 'https://app.binsight.test' })
+const appLinks = withApp.status === 0 ? readFileSync(path.join(out, 'index.html'), 'utf8').match(/<a href="https:\/\/app\.binsight\.test">Sign in<\/a>/g) : null
+check('"Sign in" links to the dashboard when there is one', appLinks?.length === 2, `${appLinks?.length ?? 0} links`)
+
 const built = build({ SITE_URL, SITE_EMAIL, SITE_APP_URL: '' })
 check('site builds with real settings', built.status === 0, built.status === 0 ? '' : (built.stderr || built.stdout).slice(-600))
 if (built.status !== 0) process.exit(1)

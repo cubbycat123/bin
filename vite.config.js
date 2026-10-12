@@ -36,6 +36,11 @@ export default defineConfig(({ mode }) => {
     publicDir: demo ? false : 'public',
     build: demo ? { outDir: 'ad-website/public/demo', emptyOutDir: true } : {},
     worker: { format: 'es' },
+    // Only the app's own page. Left to itself, Vite looks through every HTML
+    // file in the project for libraries to prepare, trips over the 3D sensor
+    // page (public/sensor-mount.html loads three.js from a CDN) and then
+    // prepares none, so `npm run dev` loaded slowly and reloaded itself.
+    optimizeDeps: { entries: ['index.html'] },
     server: {
       proxy: {
         // Forwards to server/index.js during `npm run dev` so the browser can

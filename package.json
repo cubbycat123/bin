@@ -17,6 +17,7 @@
     "demo": "vite --mode demo",
     "build:demo": "vite build --mode demo",
     "site": "npm run build:demo && npm --prefix ad-website run dev",
+    "site:dashboard": "npm run build:demo && concurrently -n dashboard,server,site -c cyan,magenta,green \"vite --strictPort\" \"node --watch server/index.js\" \"npm --prefix ad-website run dev:dashboard\"",
     "build:site": "npm run build:demo && npm --prefix ad-website run build",
     "site:screenshots": "npm run build:demo && node ad-website/scripts/screenshots.mjs",
     "test:site": "npm run build:demo && node test/e2e/site.mjs"

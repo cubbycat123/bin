@@ -6,14 +6,21 @@ import config from './site.config.js'
 // the demo's build output in public/demo/ (made by `npm run build:demo` in the
 // repo root, which `npm run build:site` runs first).
 
-const site = {
-  ...config,
-  url: (process.env.SITE_URL || config.url).replace(/\/+$/, ''),
-  email: process.env.SITE_EMAIL || config.email,
-  appUrl: process.env.SITE_APP_URL || config.appUrl,
+// Where `npm run dev` (repo root) serves the real dashboard. `npm run
+// site:dashboard` starts it alongside the website and points "Sign in" here,
+// to try the real app, simulated bins included, from the site.
+const LOCAL_DASHBOARD = 'http://localhost:5173'
+
+function settings({ localDashboard }) {
+  return {
+    ...config,
+    url: (process.env.SITE_URL || config.url).replace(/\/+$/, ''),
+    email: process.env.SITE_EMAIL || config.email,
+    appUrl: process.env.SITE_APP_URL || (localDashboard ? LOCAL_DASHBOARD : config.appUrl),
+  }
 }
 
-function check({ building }) {
+function check(site, { building }) {
   const problems = []
   if (!/^https?:\/\/[^/\s]+\.[^/\s]+$/.test(site.url)) {
     problems.push(`url: your domain with https://, e.g. 'https://binsight.ca' (now: '${site.url}')`)
@@ -33,7 +40,7 @@ function check({ building }) {
   console.warn(`\n[site] ${message}\n(Fine for local preview; \`npm run build:site\` will refuse.)\n`)
 }
 
-function siteSettings() {
+function siteSettings(site) {
   let building = false
   // Stand-ins for local preview only; a build never gets here without the real ones.
   const values = () => ({
@@ -47,7 +54,8 @@ function siteSettings() {
     name: 'site-settings',
     configResolved(resolved) {
       building = resolved.command === 'build'
-      check({ building })
+      check(site, { building })
+      if (!building && site.appUrl) console.log(`\n[site] "Sign in" opens the dashboard at ${site.appUrl}\n`)
     },
     configureServer(server) {
       server.middlewares.use(serveDemoPage)
@@ -95,15 +103,19 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 }
 
-export default defineConfig({
-  plugins: [siteSettings()],
-  define: {
-    __SITE_EMAIL__: JSON.stringify(site.email || 'pilots@example.com'),
-  },
-  server: { port: 5174 },
-  preview: { port: 5174 },
-  build: {
-    outDir: 'dist',
-    rollupOptions: { input: { main: 'index.html', notFound: '404.html' } },
-  },
+export default defineConfig(({ command, mode }) => {
+  // Only the local preview ever links to localhost: a build is for the domain.
+  const site = settings({ localDashboard: command === 'serve' && mode === 'dashboard' })
+  return {
+    plugins: [siteSettings(site)],
+    define: {
+      __SITE_EMAIL__: JSON.stringify(site.email || 'pilots@example.com'),
+    },
+    server: { port: 5174 },
+    preview: { port: 5174 },
+    build: {
+      outDir: 'dist',
+      rollupOptions: { input: { main: 'index.html', notFound: '404.html' } },
+    },
+  }
 })

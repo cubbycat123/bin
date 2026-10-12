@@ -6,6 +6,7 @@
   "description": "BinSight's public website: the landing page, with the live demo built into /demo/. Settings in site.config.js.",
   "scripts": {
     "dev": "vite",
+    "dev:dashboard": "vite --mode dashboard",
     "build": "vite build",
     "preview": "vite preview"
   },

@@ -46,6 +46,24 @@ export function rowHtml(bin, position, now) {
   )
 }
 
+/** On the crew's list: reporting, and at least half full (src/status.js). */
+export const needsEmptying = (bin) => bin.status !== 'offline' && bin.fillPercentage >= 50
+
+/** The fleet as a dot grid: one column per bin, fullest on the left, and a
+ * lit dot for every tenth of the bin that's full. A sensor that's gone quiet
+ * is a column of hollow dots. */
+export function matrixHtml(bins) {
+  return order(bins)
+    .map((bin) => {
+      const offline = bin.status === 'offline'
+      const lit = offline ? 0 : Math.min(SEGMENTS, Math.round(bin.fillPercentage / 10))
+      const dots = Array.from({ length: SEGMENTS }, (_, i) => (SEGMENTS - i <= lit ? '<i class="on"></i>' : '<i></i>')).join('')
+      const label = `${bin.name}: ${offline ? 'no signal' : `${Math.round(bin.fillPercentage)}%`}`
+      return `<span class="col is-${bin.status}" title="${escape(label)}">${dots}</span>`
+    })
+    .join('')
+}
+
 /** How many bins the hero has room for: the fullest ones. */
 export const BOARD_ROWS = 8
 

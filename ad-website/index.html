@@ -7,11 +7,11 @@
   <meta name="description" content="A sensor under each bin's lid reports how full it is every 30 minutes. Your crew gets one list, fullest first, instead of a fixed round past every bin. Try the live demo, or request a free 30-day pilot." />
   <link rel="canonical" href="%SITE_URL%/" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <meta name="theme-color" content="#ffffff" />
+  <meta name="theme-color" content="#f2f3ef" />
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="%SITE_NAME%" />
-  <meta property="og:title" content="%SITE_NAME% · Empty the full bins first" />
+  <meta property="og:title" content="%SITE_NAME% · Empty the bins that are actually full" />
   <meta property="og:description" content="Fill-level sensors and a crew worklist for campuses, malls, venues and hospitals. Try the live demo." />
   <meta property="og:url" content="%SITE_URL%/" />
   <meta property="og:image" content="%SITE_URL%/og.jpg" />
@@ -27,47 +27,61 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
-  <header class="masthead">
-    <div class="wrap masthead-row">
-      <a class="wordmark" href="#top" aria-label="%SITE_NAME% home">
-        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4.6h18" stroke="currentColor" stroke-width="2.2"/><path d="M5 7.2h14l-1.3 12.9a1.6 1.6 0 0 1-1.6 1.4H7.9a1.6 1.6 0 0 1-1.6-1.4Z" fill="currentColor"/><path class="mark-fill" d="M7.3 11.6h9.4" stroke-width="2.4"/></svg>
-        %SITE_NAME%
-      </a>
-      <nav class="masthead-nav" aria-label="Main">
-        <a href="#how">How it works</a>
-        <a href="#demo">Demo</a>
-        <a href="#pricing">Pricing</a>
-        <a href="#faq">Questions</a>
-        <!-- if:app --><a href="%SITE_APP_URL%">Sign in</a><!-- /if:app -->
-      </nav>
-      <a class="btn btn-leaf btn-sm" href="#pilot">Request a pilot</a>
+  <header class="nav wrap">
+    <a class="logo" href="#top" aria-label="%SITE_NAME% home">
+      <span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 5h17" stroke="currentColor" stroke-width="2.2"/><path d="M5.5 7.6h13l-1.25 12.2a1.6 1.6 0 0 1-1.6 1.45H8.35a1.6 1.6 0 0 1-1.6-1.45Z" fill="currentColor"/><path d="M7.8 12h8.4" stroke="#9fd38a" stroke-width="2.4"/></svg></span>
+      %SITE_NAME%
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#demo">Demo</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#faq">Questions</a>
+    </nav>
+    <div class="nav-end">
+      <!-- if:app --><a class="nav-signin" href="%SITE_APP_URL%">Sign in</a><!-- /if:app -->
+      <a class="pill pill-dark" href="#pilot">Request a pilot <span class="pill-icon" aria-hidden="true">↗</span></a>
     </div>
   </header>
 
   <main id="main">
 
-    <!-- Hero: a guide sign. The headline and the demo fleet on a live board,
-         on one green field, with the facts along the bottom. -->
-    <section class="hero" id="top">
-      <div class="wrap hero-grid">
+    <!-- Hero: a photo card. The headline over the photo, a reading pinned to
+         the bin in it, and the demo fleet's live board on the right. -->
+    <section class="hero wrap" id="top">
+      <div class="hero-card">
+        <img class="hero-photo" src="/src/assets/photos/park-path-1600.webp"
+          srcset="/src/assets/photos/park-path-1600.webp 1600w, /src/assets/photos/park-path-2400.webp 2400w"
+          sizes="(min-width: 1360px) 1320px, 100vw" width="1600" height="1067" fetchpriority="high"
+          alt="" />
         <div class="hero-copy">
-          <p class="hero-plate">Fill-level sensors · facility waste bins</p>
-          <h1>Empty the full bins first.</h1>
-          <p class="lead">
+          <p class="chip chip-glass">Free 30-day pilots for Canadian facilities</p>
+          <h1>Empty the bins that are actually full.</h1>
+          <p class="hero-lead">
             A sensor under each bin's lid reports how full it is, every 30 minutes. Your crew
             gets one list, fullest first, instead of a fixed round past every bin.
           </p>
           <div class="hero-actions">
-            <a class="btn btn-leaf" href="#pilot">Request a free pilot</a>
-            <a class="btn btn-light" href="#demo">Try the live demo <span aria-hidden="true">↓</span></a>
+            <a class="pill pill-light" href="#pilot">Request a free pilot <span class="pill-icon" aria-hidden="true">↗</span></a>
+            <a class="pill pill-glass" href="#demo">Try the live demo</a>
           </div>
-          <p class="hero-note">Free 30-day pilots for Canadian campuses, malls, venues and hospitals.</p>
+        </div>
+
+        <!-- Illustration: what a sensor would report for the bin in the photo. -->
+        <div class="hero-tag" aria-hidden="true">
+          <span class="hero-tag-ring"></span>
+          <span class="hero-tag-line"></span>
+          <span class="hero-tag-card">
+            <span class="hero-tag-label">Fill level</span>
+            <b>72%</b>
+            <span class="hero-tag-meta">Reported 2 min ago</span>
+          </span>
         </div>
 
         <figure class="board" data-board>
           <figcaption class="board-head">
-            <span>Collection board · demo site</span>
-            <span data-board-state>Simulated</span>
+            <span class="board-title">Collection board</span>
+            <span class="chip chip-soft" data-board-state>Simulated</span>
           </figcaption>
           <table>
             <caption class="sr-only">The demo's simulated bins, fullest first.</caption>
@@ -76,147 +90,122 @@
             </thead>
             <tbody data-board-rows><!-- build:board-rows --></tbody>
           </table>
-          <p class="board-foot">
-            The demo's %FLEET_COUNT% simulated sensors, sped up. It's the same fleet as the demo
-            further down: empty a bin there and it drops here.
-          </p>
-        </figure>
-      </div>
-
-      <ul class="wrap facts" aria-label="At a glance">
-        <li><b>30 min</b><span>between readings, from every bin</span></li>
-        <li><b>LoRaWAN</b><span>long-range radio: no Wi-Fi or SIM card at the bin</span></li>
-        <li><b>0 wires</b><span>battery-powered, under the lid of the bins you have</span></li>
-        <li><b>6 h</b><span>without a reading and a sensor is flagged, never taken for empty</span></li>
-      </ul>
-    </section>
-
-    <!-- 01 -->
-    <section class="section" id="problem" aria-labelledby="problem-title">
-      <div class="band"><div class="wrap"><span>01</span><span>The problem</span></div></div>
-      <div class="wrap">
-        <div class="intro">
-          <h2 id="problem-title">A fixed round doesn't know how full a bin is.</h2>
-          <p>
-            Most crews empty every bin on the same days, full or not. That's labour spent on bins
-            that didn't need it, and overflow when a busy weekend fills one early.
-          </p>
-        </div>
-
-        <figure class="calendars" data-play aria-labelledby="calendars-caption">
-          <div class="cal-block">
-            <h3>Fixed round <small>Mon, Wed, Fri</small></h3>
-            <ol class="cal-head" aria-hidden="true"><li>M</li><li>T</li><li>W</li><li>T</li><li>F</li><li>S</li><li>S</li></ol>
-            <ol class="cal" aria-label="Fixed round, day by day"><!-- build:calendar-fixed --></ol>
-            <dl class="cal-stats">
-              <div><dt>Pickups</dt><dd>%FIXED_PICKUPS%</dd></div>
-              <div><dt>Full when emptied, on average</dt><dd>%FIXED_AVG%%</dd></div>
-              <div><dt>Days it overflowed</dt><dd>%FIXED_OVER%</dd></div>
-            </dl>
-          </div>
-          <div class="cal-block">
-            <h3>Going by the readings <small>When it's on the list</small></h3>
-            <ol class="cal-head" aria-hidden="true"><li>M</li><li>T</li><li>W</li><li>T</li><li>F</li><li>S</li><li>S</li></ol>
-            <ol class="cal" aria-label="Going by the readings, day by day"><!-- build:calendar-sensor --></ol>
-            <dl class="cal-stats">
-              <div><dt>Pickups</dt><dd>%SENSOR_PICKUPS%</dd></div>
-              <div><dt>Full when emptied, on average</dt><dd>%SENSOR_AVG%%</dd></div>
-              <div><dt>Days it overflowed</dt><dd>%SENSOR_OVER%</dd></div>
-            </dl>
-          </div>
-          <figcaption id="calendars-caption">
-            <span class="key key-bar"></span> how full the bin was each evening
-            <span class="key key-pickup">48%</span> emptied that morning, and how full it was
-            <span class="key key-over">Over</span> overflowed.
-            Illustration: one bin over four weeks, with a busy weekend in week two.
-          </figcaption>
+          <p class="board-foot">The demo's %FLEET_COUNT% simulated bins, sped up. Empty one in the demo below and it drops here.</p>
         </figure>
       </div>
     </section>
 
-    <!-- 02 -->
-    <section class="section section--panel" id="how" aria-labelledby="how-title">
-      <div class="band"><div class="wrap"><span>02</span><span>How it works</span></div></div>
-      <div class="wrap how">
-        <div class="intro">
-          <h2 id="how-title">One sensor per bin. One list for the crew.</h2>
-        </div>
+    <!-- The numbers that run the product. -->
+    <section class="facts wrap" aria-labelledby="facts-title">
+      <div class="facts-head">
+        <h2 id="facts-title">Made for the crews who empty the bins.</h2>
+        <p>Campuses, malls, venues and hospitals. Fits the bins you already have: no new bins, no wiring.</p>
+      </div>
+      <dl class="facts-list">
+        <div><dt>Between readings</dt><dd>30 min</dd></div>
+        <div><dt>On the crew's list at</dt><dd>50%</dd></div>
+        <div><dt>Quiet sensor flagged</dt><dd>6 h</dd></div>
+      </dl>
+    </section>
 
-        <figure class="drawing" data-play>
-          <svg viewBox="0 0 460 340" role="img" aria-labelledby="drawing-title">
-            <title id="drawing-title">Cross-section of a bin. The sensor under the lid measures the distance down to the rubbish: 252 mm of a 900 mm depth, so the bin is 72% full.</title>
-            <defs>
-              <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" class="hatch-line"/></pattern>
-              <clipPath id="bin-inside"><path d="M92 60H288L271 300H109Z"/></clipPath>
-              <marker id="arrow" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.5 8 4 0 7.5Z" class="arrow-head"/></marker>
-            </defs>
-            <!-- rubbish, cut away -->
-            <g clip-path="url(#bin-inside)">
-              <path class="rubbish" d="M80 137Q102 128 124 136T168 133T212 139T256 131T300 137V310H80Z"/>
-            </g>
-            <!-- the bin -->
-            <path class="part" d="M92 60H288L271 300H109Z"/>
-            <rect class="lid" x="78" y="48" width="224" height="11"/>
-            <!-- the sensor, two transducers facing down -->
-            <rect class="sensor" x="168" y="59" width="44" height="13"/>
-            <circle class="eye" cx="181" cy="72" r="4.5"/><circle class="eye" cx="199" cy="72" r="4.5"/>
-            <!-- ultrasonic pulses -->
-            <path class="pulse" style="--i:0" d="M176 86Q190 92 204 86"/>
-            <path class="pulse" style="--i:1" d="M170 98Q190 106 210 98"/>
-            <path class="pulse" style="--i:2" d="M164 110Q190 120 216 110"/>
-            <!-- radio -->
-            <path class="wave" d="M182 38Q190 32 198 38M176 30Q190 20 204 30"/>
-            <!-- dimensions -->
-            <path class="ext" d="M214 72H408M284 136H328M272 300H408"/>
-            <path class="dim" d="M320 72V136" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
-            <path class="dim" d="M400 72V300" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
-            <text class="dim-label" x="328" y="100">d</text><text class="dim-value" x="328" y="116">252 mm</text>
-            <text class="dim-label" x="408" y="182">D</text><text class="dim-value" x="408" y="198">900 mm</text>
-            <!-- callouts -->
-            <path class="leader" d="M166 64H120L104 26H40"/>
-            <text class="callout" x="40" y="20">1 · Sensor</text>
-            <path class="leader" d="M206 30L236 14H300"/>
-            <text class="callout" x="300" y="18">2 · Uplink</text>
-            <text class="callout callout--soft" x="120" y="226">Rubbish</text>
-          </svg>
-          <figcaption>
-            <span>Fig. 1 · Reading a bin (simplified)</span>
-            <span class="formula">fill = 1 − d ÷ D = 1 − 252 ÷ 900 = 72%</span>
-          </figcaption>
-        </figure>
+    <!-- How it works: a label, one statement, three tall cards. -->
+    <section class="how wrap" id="how" aria-labelledby="how-title">
+      <p class="label">How it works</p>
+      <h2 class="statement" id="how-title">
+        A sensor under the lid measures how full each bin is.
+        <span>Every 30 minutes the reading lands on one list your crew works from, fullest first.</span>
+      </h2>
 
-        <ol class="notes">
-          <li>
-            <span class="note-n">1</span>
-            <h3>It measures from under the lid</h3>
-            <p>A battery-powered ultrasonic sensor mounts under the lid of the bins you already have and measures the distance down to the rubbish. No wiring, no new bins.</p>
-          </li>
-          <li>
-            <span class="note-n">2</span>
+      <div class="tiles">
+        <article class="tile tile-dark">
+          <div class="tile-text">
+            <span class="tile-n">01</span>
+            <h3>It goes in the bins you have</h3>
+            <p>A battery-powered ultrasonic sensor mounts under the lid and measures the distance down to the rubbish.</p>
+          </div>
+          <figure class="tile-photo">
+            <img src="/src/assets/photos/bin-leaves-900.webp" srcset="/src/assets/photos/bin-leaves-900.webp 900w, /src/assets/photos/bin-leaves-1400.webp 1400w" sizes="(min-width: 1000px) 400px, 90vw" width="900" height="675" loading="lazy" alt="A green slatted park bin standing in fallen leaves." />
+            <span class="chip chip-glass">No wiring · battery-powered</span>
+          </figure>
+        </article>
+
+        <article class="tile tile-photo-full">
+          <img src="/src/assets/photos/bin-field-1200.webp" srcset="/src/assets/photos/bin-field-1200.webp 1200w, /src/assets/photos/bin-field-1800.webp 1800w" sizes="(min-width: 1000px) 420px, 90vw" width="1200" height="801" loading="lazy" alt="A green litter bin on a post at the edge of an open field." />
+          <div class="tile-over">
+            <span class="tile-n">02</span>
             <h3>It reports every 30 minutes</h3>
-            <p>Over LoRaWAN, a long-range, low-power radio network built for sensors. No Wi-Fi or SIM card at the bin. What reaches %SITE_NAME% for each reading:</p>
-            <pre class="payload" aria-label="Example reading"><code>{
-  "deviceId": "SN-2601",
-  "fillPercentage": 72,
-  "batteryPercentage": 88,
-  "fCnt": 4812
-}</code></pre>
-          </li>
-          <li>
-            <span class="note-n">3</span>
-            <h3>The crew empties what's full</h3>
-            <p>The dashboard ranks every bin, fullest first. Crews open the same list on their phones and tap <i>Mark emptied</i> as they go.</p>
-          </li>
-        </ol>
+            <p>Over LoRaWAN, a long-range, low-power radio network built for sensors. No Wi-Fi or SIM card at the bin.</p>
+          </div>
+        </article>
+
+        <article class="tile tile-dark tile-matrix" data-matrix>
+          <div class="tile-text">
+            <span class="tile-n">03</span>
+            <h3>Your crew empties what's full</h3>
+            <p class="matrix-count"><b data-matrix-count>%FLEET_NEED%</b> of <span data-matrix-total>%FLEET_COUNT%</span> demo bins need emptying right now</p>
+          </div>
+          <div class="matrix" data-matrix-grid role="img" aria-label="The demo fleet: one column per bin, lit dots show how full each is."><!-- build:matrix --></div>
+          <p class="tile-note">Live from the demo. One column per bin, fullest first; each dot is a tenth of the bin.</p>
+        </article>
       </div>
     </section>
 
-    <!-- 03 -->
-    <section class="section demo" id="demo" aria-labelledby="demo-title">
-      <div class="band band--dark"><div class="wrap"><span>03</span><span>Live demo</span></div></div>
-      <div class="wrap">
-        <div class="intro">
-          <h2 id="demo-title">The real dashboard and crew app, on simulated bins.</h2>
+    <!-- The problem: a photo, then one bin's month two ways. -->
+    <section class="problem wrap" id="problem" aria-labelledby="problem-title">
+      <div class="split-head">
+        <div>
+          <p class="label">The problem</p>
+          <h2 id="problem-title">A fixed round doesn't know how full a bin is.</h2>
+        </div>
+        <p>
+          Most crews empty every bin on the same days, full or not. That's labour spent on bins
+          that didn't need it, and overflow when a busy weekend fills one early.
+        </p>
+      </div>
+
+      <figure class="wide-photo">
+        <img src="/src/assets/photos/park-bins-1200.webp" srcset="/src/assets/photos/park-bins-1200.webp 1200w, /src/assets/photos/park-bins-2000.webp 2000w" sizes="(min-width: 1360px) 1320px, 100vw" width="1200" height="525" loading="lazy" alt="A long park path lined with green wheelie bins." />
+        <figcaption class="chip chip-glass">A fixed round passes every bin, full or not.</figcaption>
+      </figure>
+
+      <figure class="calendars" data-play aria-labelledby="calendars-caption">
+        <div class="cal-card">
+          <h3>Fixed round <small>Mon, Wed, Fri</small></h3>
+          <ol class="cal-head" aria-hidden="true"><li>M</li><li>T</li><li>W</li><li>T</li><li>F</li><li>S</li><li>S</li></ol>
+          <ol class="cal" aria-label="Fixed round, day by day"><!-- build:calendar-fixed --></ol>
+          <dl class="cal-stats">
+            <div><dt>Pickups</dt><dd>%FIXED_PICKUPS%</dd></div>
+            <div><dt>Full when emptied, on average</dt><dd>%FIXED_AVG%%</dd></div>
+            <div><dt>Days it overflowed</dt><dd>%FIXED_OVER%</dd></div>
+          </dl>
+        </div>
+        <div class="cal-card cal-card--good">
+          <h3>Going by the readings <small>When it's on the list</small></h3>
+          <ol class="cal-head" aria-hidden="true"><li>M</li><li>T</li><li>W</li><li>T</li><li>F</li><li>S</li><li>S</li></ol>
+          <ol class="cal" aria-label="Going by the readings, day by day"><!-- build:calendar-sensor --></ol>
+          <dl class="cal-stats">
+            <div><dt>Pickups</dt><dd>%SENSOR_PICKUPS%</dd></div>
+            <div><dt>Full when emptied, on average</dt><dd>%SENSOR_AVG%%</dd></div>
+            <div><dt>Days it overflowed</dt><dd>%SENSOR_OVER%</dd></div>
+          </dl>
+        </div>
+        <figcaption id="calendars-caption">
+          <span class="key key-bar"></span> how full the bin was each evening
+          <span class="key key-pickup">48%</span> emptied that morning, and how full it was
+          <span class="key key-over">Over</span> overflowed.
+          Illustration: one bin over four weeks, with a busy weekend in week two.
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- Live demo: the real app in one dark showcase card. -->
+    <section class="wrap" id="demo" aria-labelledby="demo-title">
+      <div class="showcase">
+        <div class="showcase-head">
+          <div>
+            <p class="label label-light">Live demo</p>
+            <h2 id="demo-title">The real dashboard and crew app, on simulated bins.</h2>
+          </div>
           <p>
             It runs in your browser: no sign-up, and nothing you do is saved or sent anywhere.
             <span class="wide-only">Tap <i>Mark emptied</i> on the phone. After its 5-second undo, the bin drops to 0% on the dashboard, and on the board at the top of this page.</span>
@@ -229,98 +218,117 @@
             <div class="frame" data-src="/demo/" data-title="%SITE_NAME% supervisor dashboard (demo)">
               <img src="/src/assets/dashboard-1280.webp" srcset="/src/assets/dashboard-1280.webp 1280w, /src/assets/dashboard-2560.webp 2560w" sizes="(min-width: 1240px) 860px, 70vw" alt="" width="1280" height="800" loading="lazy" />
             </div>
-            <figcaption><span>Fig. 2 · Supervisor dashboard</span><span>Live, simulated</span></figcaption>
+            <figcaption>Supervisor dashboard</figcaption>
           </figure>
           <figure class="demo-phone">
             <div class="frame" data-src="/demo/?role=crew" data-title="%SITE_NAME% crew worklist (demo)">
               <img src="/src/assets/worklist-390.webp" srcset="/src/assets/worklist-390.webp 390w, /src/assets/worklist-780.webp 780w" sizes="320px" alt="" width="390" height="780" loading="lazy" />
             </div>
-            <figcaption><span>Fig. 3 · Crew phone</span></figcaption>
+            <figcaption>Crew phone</figcaption>
           </figure>
         </div>
 
-        <p class="demo-foot">
-          <a class="btn btn-leaf" href="/demo/" target="_blank" rel="noopener">
-            Open the full demo <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span>
+        <div class="showcase-foot">
+          <a class="pill pill-light" href="/demo/" target="_blank" rel="noopener">
+            Open the full demo <span class="pill-icon" aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span>
           </a>
           <span>Bins fill sped up: a busy one goes from half full to overflowing in a few minutes.</span>
-        </p>
-      </div>
-    </section>
-
-    <!-- 04 -->
-    <section class="section" id="spec" aria-labelledby="spec-title">
-      <div class="band"><div class="wrap"><span>04</span><span>Specification</span></div></div>
-      <div class="wrap spec">
-        <div class="intro">
-          <h2 id="spec-title">What it does, exactly.</h2>
-        </div>
-        <dl class="spec-table">
-          <div><dt>Sensor</dt><dd>Ultrasonic, battery-powered. Mounts under the lid of the bins you have. No wiring.</dd></div>
-          <div><dt>Readings</dt><dd>Every 30 minutes.</dd></div>
-          <div><dt>Network</dt><dd>LoRaWAN: a gateway on your site, or a public network such as The Things Network where it reaches you.</dd></div>
-          <div><dt>Crew list</dt><dd>Every bin at 50% or more, fullest first. Marked full above 85%.</dd></div>
-          <div><dt>Crew app</dt><dd>A web page on any phone, nothing to install. Its own login, which can mark bins emptied and change nothing else.</dd></div>
-          <div><dt>Undo</dt><dd>5 seconds to take back a mistaken tap.</dd></div>
-          <div><dt>Quiet sensors</dt><dd>Flagged after 6 hours without a reading, so a dead sensor never passes for an empty bin.</dd></div>
-          <div><dt>Batteries</dt><dd>Flagged below 20%.</dd></div>
-          <div><dt>Map and route</dt><dd>Every bin on one map. Today's stops fullest first, or reordered to cut the distance from your depot.</dd></div>
-          <div><dt>History</dt><dd>Every reading and every pickup, charted per bin over 7 or 30 days.</dd></div>
-          <div><dt>Export</dt><dd>Any bin's readings as a CSV file, for Excel or Google Sheets.</dd></div>
-          <div><dt>The Things Network</dt><dd>Point its webhook at %SITE_NAME% and readings show up as they arrive.</dd></div>
-        </dl>
-        <div class="plates">
-          <figure>
-            <img src="/src/assets/map-1000.webp" srcset="/src/assets/map-1000.webp 1000w, /src/assets/map-2000.webp 2000w" sizes="(min-width: 1000px) 560px, 92vw" width="1000" height="692" loading="lazy"
-              alt="Map of the demo site with each bin as a coloured chip showing its fill percentage." />
-            <figcaption>Fig. 4 · Every bin on one map</figcaption>
-          </figure>
-          <figure>
-            <img src="/src/assets/detail-880.webp" width="880" height="1173" loading="lazy"
-              alt="One bin's page: fill level, battery, last signal and a seven-day chart that rises through each day and drops at each pickup." />
-            <figcaption>Fig. 5 · One bin's week</figcaption>
-          </figure>
         </div>
       </div>
     </section>
 
-    <!-- 05 -->
-    <section class="section section--panel" id="pricing" aria-labelledby="pricing-title">
-      <div class="band"><div class="wrap"><span>05</span><span>Pricing</span></div></div>
-      <div class="wrap">
-        <div class="intro">
+    <!-- Features: cards with a picture of the real thing. -->
+    <section class="features wrap" id="features" aria-labelledby="features-title">
+      <div class="split-head">
+        <div>
+          <p class="label">What you get</p>
+          <h2 id="features-title">Everything the crew and the supervisor need.</h2>
+        </div>
+        <p>One dashboard for the office, one list for the phones in the field, and nothing to install on either.</p>
+      </div>
+
+      <div class="feature-grid">
+        <article class="feature">
+          <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Zm0 0v14m6-12v14" /></svg></span>
+          <figure class="feature-shot"><img src="/src/assets/map-1000.webp" srcset="/src/assets/map-1000.webp 1000w, /src/assets/map-2000.webp 2000w" sizes="(min-width: 1000px) 300px, 90vw" width="1000" height="692" loading="lazy" alt="Map of the demo site with each bin as a coloured chip showing its fill percentage." /></figure>
+          <h3>Every bin on one map</h3>
+          <p>Each pin shows its bin's fill level: fine, getting full, full, or a sensor that's gone quiet.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5" /><path d="M10.5 18h3" /></svg></span>
+          <figure class="feature-shot feature-shot--phone"><img src="/src/assets/worklist-390.webp" srcset="/src/assets/worklist-390.webp 390w, /src/assets/worklist-780.webp 780w" sizes="200px" width="390" height="780" loading="lazy" alt="The crew worklist on a phone." /></figure>
+          <h3>A crew app with nothing to install</h3>
+          <p>A web page: big buttons, fullest bin first, and five seconds to undo a mistaken tap.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 19.5h17M5 16l4.5-5 3.5 3 6-7" /></svg></span>
+          <figure class="feature-shot feature-shot--top"><img src="/src/assets/detail-880.webp" width="880" height="1173" loading="lazy" alt="One bin's page: fill level, battery, last signal and a seven-day chart." /></figure>
+          <h3>A month of history per bin</h3>
+          <p>How fast each bin fills and when it was emptied. Every reading exports to CSV.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="7" height="7" rx="1.5" /><rect x="13.5" y="4" width="7" height="7" rx="1.5" /><rect x="3.5" y="14" width="7" height="6" rx="1.5" /><rect x="13.5" y="14" width="7" height="6" rx="1.5" /></svg></span>
+          <figure class="feature-shot feature-shot--left"><img src="/src/assets/dashboard-1280.webp" srcset="/src/assets/dashboard-1280.webp 1280w, /src/assets/dashboard-2560.webp 2560w" sizes="(min-width: 1000px) 300px, 90vw" width="1280" height="800" loading="lazy" alt="The dashboard: every bin as a card with its fill level, battery and last signal." /></figure>
+          <h3>The whole fleet at a glance</h3>
+          <p>Bins to empty today, sensors that stopped reporting, batteries running low.</p>
+        </article>
+      </div>
+
+      <div class="included">
+        <h3>Also included</h3>
+        <ul>
+          <li><b>Separate crew login.</b> Crews see the list and mark bins emptied. Only supervisors change the setup.</li>
+          <li><b>Offline detection.</b> A sensor that's quiet for 6 hours is flagged, so a dead sensor never passes for an empty bin.</li>
+          <li><b>Today's route.</b> Stops fullest first, or reordered to cut the distance from your depot.</li>
+          <li><b>Works with The Things Network.</b> Point its webhook at %SITE_NAME% and readings show up as they arrive.</li>
+          <li><b>Battery warnings.</b> Flagged below 20%, before a sensor goes quiet.</li>
+          <li><b>Your data, your way.</b> Any bin's readings as a CSV file, for Excel or Google Sheets.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Pricing: two prices and an estimate. -->
+    <section class="pricing wrap" id="pricing" aria-labelledby="pricing-title">
+      <div class="split-head">
+        <div>
+          <p class="label">Pricing</p>
           <h2 id="pricing-title">Per sensor. Nothing else.</h2>
-          <p>Two prices, both per sensor, so the cost grows with the bins you actually monitor. Pilots are free for the first 30 days.</p>
         </div>
+        <p>Two prices, both per sensor, so the cost grows with the bins you actually monitor. Pilots are free for the first 30 days.</p>
       </div>
-      <div class="wrap pricing">
-        <p class="price"><span class="price-u">Per sensor, once</span><span class="price-n">$100</span></p>
-        <p class="price"><span class="price-u">Per sensor, per month</span><span class="price-n">$10</span></p>
-
-        <form class="ticket" data-calc aria-labelledby="calc-title">
-          <p class="ticket-title" id="calc-title">Estimate</p>
-          <label class="ticket-qty" for="calc-bins">
+      <div class="price-grid">
+        <div class="price-card">
+          <p class="price-label">Per sensor, once</p>
+          <p class="price-n">$100</p>
+        </div>
+        <div class="price-card">
+          <p class="price-label">Per sensor, per month</p>
+          <p class="price-n">$10</p>
+        </div>
+        <form class="calc" data-calc aria-labelledby="calc-title">
+          <p class="calc-title" id="calc-title">Estimate</p>
+          <label class="calc-qty" for="calc-bins">
             <span>Bins</span>
             <output id="calc-count" for="calc-bins">20</output>
           </label>
           <input type="range" id="calc-bins" min="1" max="200" value="20" />
-          <dl class="ticket-lines">
+          <dl class="calc-lines">
             <div><dt>Sensors, <span data-calc-qty>20</span> × $100</dt><dd id="calc-once">$2,000</dd></div>
             <div><dt>Service, <span data-calc-qty>20</span> × $10</dt><dd><span id="calc-month">$200</span> / month</dd></div>
+            <div class="calc-total"><dt>First year</dt><dd id="calc-year">$4,400</dd></div>
           </dl>
-          <dl class="ticket-total">
-            <div><dt>First year</dt><dd id="calc-year">$4,400</dd></div>
-          </dl>
-          <p class="ticket-foot">Sensors once, plus 12 months of service.</p>
+          <p class="calc-foot">Sensors once, plus 12 months of service.</p>
         </form>
       </div>
     </section>
 
-    <!-- 06 -->
-    <section class="section section--forest" id="about" aria-labelledby="about-title">
-      <div class="band band--dark"><div class="wrap"><span>06</span><span>Who's behind it</span></div></div>
-      <div class="wrap about">
-        <h2 id="about-title">Two students, one working prototype, no customers yet.</h2>
+    <!-- Who's behind it. -->
+    <section class="about wrap" id="about" aria-labelledby="about-title">
+      <div class="about-card">
+        <div>
+          <p class="label">Who's behind it</p>
+          <h2 id="about-title">Two students, one working prototype, no customers yet.</h2>
+        </div>
         <div class="about-text">
           <p>
             %SITE_NAME% is built by two Grade 11 students in Mississauga, Ontario. We have a real,
@@ -335,45 +343,45 @@
       </div>
     </section>
 
-    <!-- 07 -->
-    <section class="section" id="faq" aria-labelledby="faq-title">
-      <div class="band"><div class="wrap"><span>07</span><span>Questions</span></div></div>
-      <div class="wrap">
-        <h2 class="sr-only" id="faq-title">Questions</h2>
-        <dl class="faq">
-          <div>
-            <dt>Do the bins need Wi-Fi or power?</dt>
-            <dd>No. The sensor runs on its own battery and talks over LoRaWAN, a long-range radio network built for low-power sensors. It does need LoRaWAN coverage: a gateway on your site, or a public network such as The Things Network where it reaches you. Ask us about coverage at your site.</dd>
-          </div>
-          <div>
-            <dt>How often does a bin report?</dt>
-            <dd>Every 30 minutes. If a sensor goes quiet for 6 hours, the dashboard flags it as offline, so a dead sensor never passes for an empty bin.</dd>
-          </div>
-          <div>
-            <dt>What does my crew need?</dt>
-            <dd>A phone with a web browser. The worklist is a web page, so there's no app to install. Crews sign in with their own password, which can see the list and mark bins emptied, and can't change anything else.</dd>
-          </div>
-          <div>
-            <dt>When does a bin go on the crew's list?</dt>
-            <dd>At 50% full, so there's time to get to it. It's marked full above 85%. Bins whose sensors are offline are listed separately, so nobody is sent out on a reading that may be hours old.</dd>
-          </div>
-          <div>
-            <dt>Can we get our data out?</dt>
-            <dd>Yes. Every bin's readings, and every time it was marked emptied, export to a CSV file you can open in Excel or Google Sheets.</dd>
-          </div>
-          <div>
-            <dt>How does a pilot work?</dt>
-            <dd>Tell us about your site below and we'll get sensors to you. The first 30 days are free.</dd>
-          </div>
-        </dl>
+    <!-- Questions. -->
+    <section class="faq wrap" id="faq" aria-labelledby="faq-title">
+      <div>
+        <p class="label">Questions</p>
+        <h2 id="faq-title">Straight answers.</h2>
+      </div>
+      <div class="faq-list">
+        <details>
+          <summary>Do the bins need Wi-Fi or power?</summary>
+          <p>No. The sensor runs on its own battery and talks over LoRaWAN, a long-range radio network built for low-power sensors. It does need LoRaWAN coverage: a gateway on your site, or a public network such as The Things Network where it reaches you. Ask us about coverage at your site.</p>
+        </details>
+        <details>
+          <summary>How often does a bin report?</summary>
+          <p>Every 30 minutes. If a sensor goes quiet for 6 hours, the dashboard flags it as offline, so a dead sensor never passes for an empty bin.</p>
+        </details>
+        <details>
+          <summary>What does my crew need?</summary>
+          <p>A phone with a web browser. The worklist is a web page, so there's no app to install. Crews sign in with their own password, which can see the list and mark bins emptied, and can't change anything else.</p>
+        </details>
+        <details>
+          <summary>When does a bin go on the crew's list?</summary>
+          <p>At 50% full, so there's time to get to it. It's marked full above 85%. Bins whose sensors are offline are listed separately, so nobody is sent out on a reading that may be hours old.</p>
+        </details>
+        <details>
+          <summary>Can we get our data out?</summary>
+          <p>Yes. Every bin's readings, and every time it was marked emptied, export to a CSV file you can open in Excel or Google Sheets.</p>
+        </details>
+        <details>
+          <summary>How does a pilot work?</summary>
+          <p>Tell us about your site below and we'll get sensors to you. The first 30 days are free.</p>
+        </details>
       </div>
     </section>
 
-    <!-- 08 -->
-    <section class="section section--deep pilot" id="pilot" aria-labelledby="pilot-title">
-      <div class="band band--dark"><div class="wrap"><span>08</span><span>Pilot request</span></div></div>
-      <div class="wrap pilot-grid">
+    <!-- Pilot request: a dark card with the form in it. -->
+    <section class="wrap" id="pilot" aria-labelledby="pilot-title">
+      <div class="pilot">
         <div class="pilot-copy">
+          <p class="label label-light">Get started</p>
           <h2 id="pilot-title">Try it free for 30 days.</h2>
           <p>For Canadian universities, malls, venues and hospitals. Tell us a little about your site and we'll be in touch.</p>
           <ol class="pilot-steps">
@@ -386,22 +394,21 @@
 
         <!-- No backend: the form writes the email for the visitor and opens
              their email app. -->
-        <form class="paper-form" id="pilot-form" novalidate>
-          <p class="paper-title"><span>Pilot request</span><span>All fields but the last are needed</span></p>
+        <form class="pilot-form" id="pilot-form" novalidate>
           <div class="field">
-            <label for="f-name"><span class="field-n">01</span> Your name</label>
+            <label for="f-name">Your name</label>
             <input id="f-name" name="name" autocomplete="name" required />
           </div>
           <div class="field">
-            <label for="f-org"><span class="field-n">02</span> Organization</label>
+            <label for="f-org">Organization</label>
             <input id="f-org" name="organization" autocomplete="organization" required />
           </div>
           <div class="field">
-            <label for="f-email"><span class="field-n">03</span> Email</label>
+            <label for="f-email">Email</label>
             <input id="f-email" name="email" type="email" autocomplete="email" required />
           </div>
           <div class="field">
-            <label for="f-type"><span class="field-n">04</span> Type of site</label>
+            <label for="f-type">Type of site</label>
             <select id="f-type" name="site" required>
               <option value="">Choose one</option>
               <option>University or college</option>
@@ -412,11 +419,11 @@
             </select>
           </div>
           <div class="field field--wide">
-            <label for="f-message"><span class="field-n">05</span> Anything we should know? <span class="optional">(optional)</span></label>
+            <label for="f-message">Anything we should know? <span class="optional">(optional)</span></label>
             <textarea id="f-message" name="message" rows="3" placeholder="Roughly how many bins, what kind, who empties them"></textarea>
           </div>
-          <div class="field--wide paper-submit">
-            <button class="btn btn-primary" type="submit">Write the request <span aria-hidden="true">→</span></button>
+          <div class="field--wide form-end">
+            <button class="pill pill-dark" type="submit">Write the request <span class="pill-icon" aria-hidden="true">↗</span></button>
             <p class="form-status" id="form-status" role="status" aria-live="polite">Opens your email app with the message written. Nothing is sent until you press send.</p>
           </div>
         </form>
@@ -424,22 +431,31 @@
     </section>
   </main>
 
-  <footer class="footer">
-    <div class="wrap footer-row">
-      <a class="wordmark" href="#top">
-        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4.6h18" stroke="currentColor" stroke-width="2.2"/><path d="M5 7.2h14l-1.3 12.9a1.6 1.6 0 0 1-1.6 1.4H7.9a1.6 1.6 0 0 1-1.6-1.4Z" fill="currentColor"/><path class="mark-fill" d="M7.3 11.6h9.4" stroke-width="2.4"/></svg>
-        %SITE_NAME%
-      </a>
-      <p class="footer-note">Fill-level sensors for facility waste bins. Mississauga, Ontario.</p>
-      <nav class="footer-links" aria-label="Footer">
-        <a href="#how">How it works</a>
-        <a href="/demo/">Live demo</a>
-        <a href="#pricing">Pricing</a>
-        <a href="#pilot">Request a pilot</a>
-        <!-- if:app --><a href="%SITE_APP_URL%">Sign in</a><!-- /if:app -->
-      </nav>
+  <footer class="footer wrap">
+    <div class="footer-card">
+      <div class="footer-top">
+        <p class="footer-note">Fill-level sensors for facility waste bins.<br />Mississauga, Ontario.</p>
+        <nav class="footer-links" aria-label="Footer">
+          <a href="#how">How it works</a>
+          <a href="/demo/">Live demo</a>
+          <a href="#pricing">Pricing</a>
+          <a href="#faq">Questions</a>
+          <a href="#pilot">Request a pilot</a>
+          <!-- if:app --><a href="%SITE_APP_URL%">Sign in</a><!-- /if:app -->
+        </nav>
+      </div>
+      <p class="footer-mark" aria-hidden="true">%SITE_NAME%</p>
+      <div class="footer-legal">
+        <span>© %YEAR% %SITE_NAME%</span>
+        <span>
+          Photos on Unsplash by <a href="https://unsplash.com/@allthestars">Sophie Dale</a>,
+          <a href="https://unsplash.com/@liliantruong2603">Trương Tuyết Ly</a>,
+          <a href="https://unsplash.com/@midkiffaries">Ted Balmer</a> and
+          <a href="https://unsplash.com/@erwinbosman">Erwin Bosman</a> ·
+          Map data © OpenStreetMap contributors
+        </span>
+      </div>
     </div>
-    <p class="wrap footer-legal">© %YEAR% %SITE_NAME% · Map data in screenshots © OpenStreetMap contributors</p>
   </footer>
 </body>
 </html>

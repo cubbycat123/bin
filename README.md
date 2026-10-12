@@ -429,8 +429,9 @@ These use throwaway secrets and databases, never your `.env` or data.
 - Recharts (fill-level history charts)
 - Leaflet + MapLibre + OpenFreeMap basemap (map view — no API key; see Map setup)
 - Website (`ad-website/`): plain HTML, CSS and a little JavaScript, built with
-  Vite; self-hosted fonts (Big Shoulders, IBM Plex Sans and Plex Mono); no
-  tracking. The hero's board and the calendars are rendered at build time
+  Vite; self-hosted fonts (Host Grotesk, IBM Plex Mono); photos from Unsplash
+  (credited in the footer and in `ad-website/src/assets/photos/CREDITS.md`);
+  no tracking. The hero's board and the calendars are rendered at build time
   (from `src/demo/simulation.js` and `ad-website/build/calendar.js`), and the
   board then joins the demo's simulation live.
 

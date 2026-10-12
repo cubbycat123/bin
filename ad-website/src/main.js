@@ -1,10 +1,10 @@
 import './fonts.js'
 import './style.css'
-import { BOARD_ROWS, order, rowHtml, rowsHtml } from './board.js'
+import { BOARD_ROWS, matrixHtml, needsEmptying, order, rowHtml, rowsHtml } from './board.js'
 
 /* ---------------------------------------------------- explanations -------
    Figures that move when seen ([data-play]): `played` once, `playing` while
-   on screen, so the sensor's pulses stop when nobody's looking. */
+   on screen. */
 const player = new IntersectionObserver(
   (entries) => {
     for (const entry of entries) {
@@ -16,6 +16,43 @@ const player = new IntersectionObserver(
 )
 document.querySelectorAll('[data-play]').forEach((el) => player.observe(el))
 
+/* ------------------------------------------------------- hero tag -------
+   The reading drawn on the hero photo points at the bin in it. The photo is
+   cropped to fill its card (object-fit: cover), differently at every window
+   size, so the point is worked out from the crop rather than fixed. */
+const heroCard = document.querySelector('.hero-card')
+const heroPhoto = heroCard?.querySelector('.hero-photo')
+const heroTag = heroCard?.querySelector('.hero-tag')
+// The bin, as a fraction of the (mirrored) photo, and the photo's
+// object-position (see .hero-photo in style.css).
+const BIN_AT = { x: 0.19, y: 0.79 }
+const PHOTO_POSITION = { x: 0.5, y: 0.62 }
+
+function placeHeroTag() {
+  const width = heroCard.clientWidth
+  const height = heroCard.clientHeight
+  const iw = heroPhoto.naturalWidth || 1600
+  const ih = heroPhoto.naturalHeight || 1067
+  const scale = Math.max(width / iw, height / ih)
+  const shownW = iw * scale
+  const shownH = ih * scale
+  heroTag.style.left = `${(width - shownW) * PHOTO_POSITION.x + BIN_AT.x * shownW}px`
+  heroTag.style.top = `${(height - shownH) * PHOTO_POSITION.y + BIN_AT.y * shownH}px`
+  // In a short window the bin can end up behind the buttons or the board:
+  // then there's nothing to point at, and the tag stays out of the way.
+  const tag = heroTag.getBoundingClientRect()
+  const clash = ['.hero-copy', '.board'].some((selector) => {
+    const box = heroCard.querySelector(selector).getBoundingClientRect()
+    return tag.left < box.right + 12 && tag.right > box.left - 12 && tag.top < box.bottom + 12 && tag.bottom > box.top - 12
+  })
+  heroTag.style.visibility = clash ? 'hidden' : ''
+}
+
+if (heroTag && heroPhoto) {
+  new ResizeObserver(placeHeroTag).observe(heroCard)
+  heroPhoto.addEventListener('load', placeHeroTag)
+}
+
 /* ----------------------------------------------------------- board -------
    The hero's board joins the demo's simulation: the same shared worker the
    demo frames further down use (/demo/assets/worker.js, see the root
@@ -23,6 +60,7 @@ document.querySelectorAll('[data-play]').forEach((el) => player.observe(el))
    build already filled the board in, so without a shared worker (or
    JavaScript) it just stays as it was built. */
 const board = document.querySelector('[data-board]')
+const matrix = document.querySelector('[data-matrix]')
 
 function joinSimulation() {
   if (!board || typeof SharedWorker === 'undefined') return
@@ -35,8 +73,33 @@ function joinSimulation() {
   const rows = board.querySelector('[data-board-rows]')
   const state = board.querySelector('[data-board-state]')
   const fills = new Map() // id -> the % the board shows
+  const fleet = new Map() // id -> bin, the whole fleet, for the dot grid
+
+  // Readings arrive a few at a time; draw the grid once per frame.
+  let drawing = false
+  const drawMatrix = () => {
+    if (!matrix || drawing) return
+    drawing = true
+    requestAnimationFrame(() => {
+      drawing = false
+      const bins = [...fleet.values()]
+      matrix.querySelector('[data-matrix-grid]').innerHTML = matrixHtml(bins)
+      matrix.querySelector('[data-matrix-count]').textContent = bins.filter(needsEmptying).length
+      matrix.querySelector('[data-matrix-total]').textContent = bins.length
+    })
+  }
 
   worker.port.onmessage = ({ data }) => {
+    if (data?.type === 'bins') {
+      fleet.clear()
+      for (const b of data.bins) fleet.set(b.id, b)
+    } else if (data?.type === 'bin') {
+      fleet.set(data.bin.id, data.bin)
+    } else if (data?.type === 'bin-removed') {
+      fleet.delete(data.id)
+    }
+    drawMatrix()
+
     if (data?.type === 'bins') {
       // A fresh fleet (first contact, or the demo's Reset): sort it once.
       // After that each bin keeps its row, so nothing jumps while it's read.

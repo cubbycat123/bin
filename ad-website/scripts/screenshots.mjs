@@ -101,23 +101,27 @@ try {
   // The site's own fonts, embedded, so the card matches the page exactly.
   const font = (pkg, file) =>
     `data:font/woff2;base64,${readFileSync(path.join(site, 'node_modules', pkg, 'files', file)).toString('base64')}`
+  // The hero, in miniature: the photo, the headline, the dashboard.
+  const photo = readFileSync(path.join(assets, 'photos', 'park-path-1600.webp')).toString('base64')
   const card = await browser.newPage({ viewport: { width: 1200, height: 630 } })
   await card.setContent(`<!doctype html>
     <style>
-      @font-face { font-family: 'Big Shoulders'; font-weight: 100 900; src: url(${font('@fontsource-variable/big-shoulders', 'big-shoulders-latin-opsz-normal.woff2')}); }
-      @font-face { font-family: 'Plex Mono'; font-weight: 500; src: url(${font('@fontsource/ibm-plex-mono', 'ibm-plex-mono-latin-500-normal.woff2')}); }
-      body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #1f3b2b; color: #eef2ea; }
-      .band { position: absolute; inset: 0 0 auto; height: 52px; padding: 0 64px; display: flex; align-items: center; gap: 22px;
-        background: #0f1d14; font: 500 17px 'Plex Mono', monospace; letter-spacing: 0.08em; text-transform: uppercase; }
-      .band b { font-weight: 500; color: #b9d3a4; }
-      h1 { position: absolute; top: 108px; left: 60px; width: 600px; margin: 0; font: 800 124px/0.98 'Big Shoulders', sans-serif; }
-      p { position: absolute; top: 502px; left: 64px; width: 470px; margin: 0; font: 500 19px/1.5 'Plex Mono', monospace; color: #cdd8cb; }
-      img { position: absolute; left: 690px; top: 112px; width: 860px; border: 1px solid #0f1d14; }
+      @font-face { font-family: 'Host Grotesk'; font-weight: 300 800; src: url(${font('@fontsource-variable/host-grotesk', 'host-grotesk-latin-wght-normal.woff2')}); }
+      body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #11251a; color: #fff; font-family: 'Host Grotesk', sans-serif; }
+      .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; transform: scaleX(-1); }
+      .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(8 22 13 / 0.8), rgb(8 22 13 / 0.45) 50%, rgb(8 22 13 / 0.15)); }
+      .logo { position: absolute; top: 56px; left: 64px; display: flex; align-items: center; gap: 12px; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
+      .logo span { width: 44px; height: 44px; border-radius: 12px; background: #f2f5ef; display: grid; place-items: center; }
+      h1 { position: absolute; top: 160px; left: 64px; width: 560px; margin: 0; font-size: 76px; font-weight: 500; letter-spacing: -0.035em; line-height: 1; }
+      p { position: absolute; top: 432px; left: 64px; width: 470px; margin: 0; font-size: 23px; line-height: 1.4; color: rgb(255 255 255 / 0.82); }
+      .shot { position: absolute; left: 680px; top: 120px; width: 820px; border-radius: 18px; box-shadow: 0 30px 70px -30px rgb(0 0 0 / 0.6); }
     </style>
-    <div class="band"><b>${config.name}</b><span>Fill-level sensors for facility waste bins</span></div>
-    <h1>Empty the full bins first.</h1>
+    <img class="photo" src="data:image/webp;base64,${photo}">
+    <div class="shade"></div>
+    <div class="logo"><span><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M3.5 5h17" stroke="#11251a" stroke-width="2.2"/><path d="M5.5 7.6h13l-1.25 12.2a1.6 1.6 0 0 1-1.6 1.45H8.35a1.6 1.6 0 0 1-1.6-1.45Z" fill="#11251a"/><path d="M7.8 12h8.4" stroke="#3f9a51" stroke-width="2.4"/></svg></span>${config.name}</div>
+    <h1>Empty the bins that are actually full.</h1>
     <p>A sensor in each bin. One list for the crew, fullest first.</p>
-    <img src="data:image/png;base64,${dashboardPng.toString('base64')}">`)
+    <img class="shot" src="data:image/png;base64,${dashboardPng.toString('base64')}">`)
   await card.evaluate(() => document.fonts.ready)
   await card.waitForTimeout(300)
   writeFileSync(path.join(site, 'public', 'og.jpg'), await card.screenshot({ type: 'jpeg', quality: 88 }))

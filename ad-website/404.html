@@ -12,49 +12,46 @@
       margin: 0;
       min-height: 100dvh;
       display: grid;
+      padding: clamp(12px, 2.4vw, 28px);
+      box-sizing: border-box;
+      background: #f1f2ee;
+      font: 400 17px/1.55 'Host Grotesk Variable', system-ui, sans-serif;
+    }
+    main {
+      display: grid;
       align-content: center;
-      padding: 24px clamp(16px, 6vw, 72px);
-      background: #1f3b2b;
-      color: #eef2ea;
-      font: 400 17px/1.5 'IBM Plex Sans Variable', system-ui, sans-serif;
+      justify-items: start;
+      padding: clamp(28px, 6vw, 80px);
+      border-radius: 28px;
+      background: #11251a;
+      color: #f2f5ef;
     }
-    .band {
-      display: flex;
-      gap: 18px;
-      padding: 10px 14px;
-      background: #0f1d14;
-      font: 500 12px/1 'IBM Plex Mono', ui-monospace, monospace;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-    .band span:first-child { color: #b9d3a4; }
-    h1 {
-      margin: 28px 0 0;
-      font: 800 clamp(3.4rem, 12vw, 8rem)/0.95 'Big Shoulders Variable', 'Arial Narrow', sans-serif;
-    }
-    p { margin: 18px 0 28px; max-width: 36ch; color: #cdd8cb; }
+    .code { font: 500 13px 'IBM Plex Mono', ui-monospace, monospace; color: #9fd38a; }
+    h1 { margin: 18px 0 0; font-size: clamp(2.8rem, 8vw, 5.6rem); font-weight: 500; letter-spacing: -0.04em; line-height: 1; }
+    p { margin: 18px 0 30px; max-width: 36ch; color: rgb(242 245 239 / 0.74); }
     a {
-      justify-self: start;
       display: inline-flex;
       align-items: center;
       min-height: 48px;
-      padding: 0 20px;
-      border-radius: 2px;
-      background: #b9d3a4;
-      color: #14261b;
-      font-weight: 600;
+      padding: 0 22px;
+      border-radius: 999px;
+      background: #fff;
+      color: #101b14;
+      font-weight: 500;
       text-decoration: none;
       transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease;
     }
     a:active { transform: scale(0.97); }
-    @media (hover: hover) and (pointer: fine) { a:hover { background: #cde3b9; } }
-    a:focus-visible { outline: 2px solid #b9d3a4; outline-offset: 3px; }
+    @media (hover: hover) and (pointer: fine) { a:hover { background: #eef3ea; } }
+    a:focus-visible { outline: 2px solid #9fd38a; outline-offset: 3px; }
   </style>
 </head>
 <body>
-  <div class="band"><span>404</span><span>Not found</span></div>
-  <h1>This bin is empty.</h1>
-  <p>There's no page at this address.</p>
-  <a href="/">Back to %SITE_NAME%</a>
+  <main>
+    <span class="code">404 · Not found</span>
+    <h1>This bin is empty.</h1>
+    <p>There's no page at this address.</p>
+    <a href="/">Back to %SITE_NAME%</a>
+  </main>
 </body>
 </html>

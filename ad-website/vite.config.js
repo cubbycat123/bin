@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import config from './site.config.js'
 import { createSimulation } from '../src/demo/simulation.js'
-import { rowsHtml } from './src/board.js'
+import { matrixHtml, needsEmptying, rowsHtml } from './src/board.js'
 import { calendars } from './build/calendar.js'
 
 // The website builds on its own; the only thing it takes from the dashboard is
@@ -55,11 +55,13 @@ function generated() {
   return {
     blocks: {
       'board-rows': rowsHtml(fleet, now),
+      matrix: matrixHtml(fleet),
       'calendar-fixed': cal.fixed.html,
       'calendar-sensor': cal.sensor.html,
     },
     values: {
       FLEET_COUNT: fleet.length,
+      FLEET_NEED: fleet.filter(needsEmptying).length,
       FIXED_PICKUPS: cal.fixed.pickups,
       FIXED_AVG: cal.fixed.average,
       FIXED_OVER: cal.fixed.overflows,

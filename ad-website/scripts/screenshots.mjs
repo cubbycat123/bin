@@ -7,7 +7,7 @@
 // Writes WebP images to ad-website/src/assets/ and the link-preview image to
 // ad-website/public/og.jpg. Uses your installed Edge or Chrome.
 
-import { mkdirSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { launchBrowser, serveStatic } from '../../test/e2e/helpers.mjs'
@@ -83,19 +83,6 @@ try {
   await save(desktop, 'detail', await desktop.screenshot({ clip: { ...panel, height: Math.min(panel.height, 560) } }), [880])
   await desktop.keyboard.press('Escape')
 
-  console.log('alerts')
-  await desktop.click('button[title="Alerts"]')
-  await desktop.waitForTimeout(400)
-  // Lists are narrower than the screen: crop to them, not the empty space beside.
-  const alerts = await desktop.locator('.content').boundingBox()
-  await save(desktop, 'alerts', await desktop.screenshot({ clip: { ...alerts, width: 640, height: 430 } }), [1280])
-
-  console.log('route')
-  await desktop.click('button[title="Route"]')
-  await desktop.waitForTimeout(400)
-  const route = await desktop.locator('.content').boundingBox()
-  await save(desktop, 'route', await desktop.screenshot({ clip: { ...route, width: 640, height: 470 } }), [1280])
-
   console.log('map')
   await desktop.click('button[title="Map"]')
   await desktop.waitForSelector('.bin-pin')
@@ -111,24 +98,25 @@ try {
   await save(phone, 'worklist', await phone.screenshot(), [390, 780])
 
   console.log('link preview (og.jpg)')
+  // The site's own fonts, embedded, so the card matches the page exactly.
+  const font = (pkg, file) =>
+    `data:font/woff2;base64,${readFileSync(path.join(site, 'node_modules', pkg, 'files', file)).toString('base64')}`
   const card = await browser.newPage({ viewport: { width: 1200, height: 630 } })
   await card.setContent(`<!doctype html>
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600&family=Instrument+Serif:ital@1&display=block" rel="stylesheet">
     <style>
-      body { margin: 0; width: 1200px; height: 630px; overflow: hidden; font-family: 'Inter Tight', sans-serif;
-        background: linear-gradient(180deg, #dfe6e1 0%, #eee5d4 55%, #f3efe6 100%); color: #17231b; }
-      .brand { position: absolute; top: 56px; left: 64px; display: flex; gap: 12px; align-items: center; font-weight: 600; font-size: 28px; }
-      .brand span { width: 40px; height: 40px; border-radius: 10px; background: #1f3b2b; display: grid; place-items: center; }
-      h1 { position: absolute; top: 150px; left: 64px; width: 560px; margin: 0; font-size: 68px; line-height: 1.02; font-weight: 600; letter-spacing: -0.035em; }
-      h1 em { font-family: 'Instrument Serif', serif; font-weight: 400; letter-spacing: -0.01em; color: #2c5039; }
-      p { position: absolute; top: 368px; left: 64px; width: 500px; margin: 0; font-size: 24px; line-height: 1.35; color: #3b4a40; }
-      img { position: absolute; left: 660px; top: 110px; width: 900px; border-radius: 14px;
-        box-shadow: 0 30px 60px -20px rgb(23 35 27 / 0.35), 0 0 0 1px rgb(23 35 27 / 0.08); }
+      @font-face { font-family: 'Big Shoulders'; font-weight: 100 900; src: url(${font('@fontsource-variable/big-shoulders', 'big-shoulders-latin-opsz-normal.woff2')}); }
+      @font-face { font-family: 'Plex Mono'; font-weight: 500; src: url(${font('@fontsource/ibm-plex-mono', 'ibm-plex-mono-latin-500-normal.woff2')}); }
+      body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #fff; color: #121212; }
+      .band { position: absolute; inset: 0 0 auto; height: 52px; padding: 0 64px; display: flex; align-items: center; gap: 22px;
+        background: #121212; color: #fff; font: 500 17px 'Plex Mono', monospace; letter-spacing: 0.08em; text-transform: uppercase; }
+      .band b { font-weight: 500; color: #ffd100; }
+      h1 { position: absolute; top: 112px; left: 60px; width: 600px; margin: 0; font: 800 132px/0.9 'Big Shoulders', sans-serif; }
+      p { position: absolute; top: 502px; left: 64px; width: 470px; margin: 0; font: 500 19px/1.5 'Plex Mono', monospace; color: #4a4a46; }
+      img { position: absolute; left: 690px; top: 112px; width: 860px; border: 2px solid #121212; }
     </style>
-    <div class="brand"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f3efe6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 10h11.6l-1.15 10a2 2 0 0 1-2 1.8H9.35a2 2 0 0 1-2-1.8L6.2 10Z"/><path d="M4.5 10h15"/><path d="M9.7 5.6a3.6 3.6 0 0 1 4.6 0"/><path d="M8 3.2a6.6 6.6 0 0 1 8 0"/></svg></span>${config.name}</div>
-    <h1>Empty the bins that are <em>actually full.</em></h1>
-    <p>Fill-level sensors and a crew worklist for campuses, malls, venues and hospitals.</p>
+    <div class="band"><b>${config.name}</b><span>Fill-level sensors for facility waste bins</span></div>
+    <h1>Empty the full bins first.</h1>
+    <p>A sensor in each bin. One list for the crew, fullest first.</p>
     <img src="data:image/png;base64,${dashboardPng.toString('base64')}">`)
   await card.evaluate(() => document.fonts.ready)
   await card.waitForTimeout(300)

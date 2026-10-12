@@ -1,31 +1,10 @@
 import './fonts.js'
 import './style.css'
+import { BOARD_ROWS, order, rowHtml, rowsHtml } from './board.js'
 
-/* ------------------------------------------------------------ nav --------
-   The pill gets a shadow once the page moves under it. */
-const sentinel = document.createElement('div')
-sentinel.style.cssText = 'position:absolute;top:0;height:24px;width:1px;pointer-events:none'
-document.body.prepend(sentinel)
-new IntersectionObserver(([entry]) => {
-  document.documentElement.classList.toggle('is-scrolled', !entry.isIntersecting)
-}).observe(sentinel)
-
-/* ------------------------------------------------------- reveals --------
-   Each .reveal fades up once, the first time it comes into view. */
-const revealer = new IntersectionObserver(
-  (entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue
-      entry.target.classList.add('is-visible')
-      revealer.unobserve(entry.target)
-    }
-  },
-  { rootMargin: '0px 0px -8% 0px', threshold: 0.12 },
-)
-document.querySelectorAll('.reveal').forEach((el) => revealer.observe(el))
-
-/* Explanations that play when seen ([data-play]): `played` once, `playing`
-   while on screen, so looping ones stop when nobody's looking. */
+/* ---------------------------------------------------- explanations -------
+   Figures that move when seen ([data-play]): `played` once, `playing` while
+   on screen, so the sensor's pulses stop when nobody's looking. */
 const player = new IntersectionObserver(
   (entries) => {
     for (const entry of entries) {
@@ -33,9 +12,60 @@ const player = new IntersectionObserver(
       if (entry.isIntersecting) entry.target.classList.add('played')
     }
   },
-  { threshold: 0.35 },
+  { threshold: 0.3 },
 )
 document.querySelectorAll('[data-play]').forEach((el) => player.observe(el))
+
+/* ----------------------------------------------------------- board -------
+   The hero's board joins the demo's simulation: the same shared worker the
+   demo frames further down use (/demo/assets/worker.js, see the root
+   vite.config.js), so a bin emptied on the demo phone drops here too. The
+   build already filled the board in, so without a shared worker (or
+   JavaScript) it just stays as it was built. */
+const board = document.querySelector('[data-board]')
+
+function joinSimulation() {
+  if (!board || typeof SharedWorker === 'undefined') return
+  let worker
+  try {
+    worker = new SharedWorker('/demo/assets/worker.js', { type: 'module', name: 'binsight-demo' })
+  } catch {
+    return
+  }
+  const rows = board.querySelector('[data-board-rows]')
+  const state = board.querySelector('[data-board-state]')
+  const fills = new Map() // id -> the % the board shows
+
+  worker.port.onmessage = ({ data }) => {
+    if (data?.type === 'bins') {
+      // A fresh fleet (first contact, or the demo's Reset): sort it once.
+      // After that each bin keeps its row, so nothing jumps while it's read.
+      const top = order(data.bins).slice(0, BOARD_ROWS)
+      fills.clear()
+      for (const b of top) fills.set(b.id, Math.round(b.fillPercentage))
+      rows.innerHTML = rowsHtml(top, Date.now())
+      state.textContent = 'Live · simulated'
+    } else if (data?.type === 'bin' && fills.has(data.bin.id)) {
+      const row = rows.querySelector(`[data-id="${CSS.escape(data.bin.id)}"]`)
+      if (!row) return
+      const position = Number(row.querySelector('.b-n').textContent)
+      row.outerHTML = rowHtml(data.bin, position, Date.now())
+      // A reading that moved the number gets a brief mark, like a board flipping.
+      const fill = Math.round(data.bin.fillPercentage)
+      if (fills.get(data.bin.id) !== fill) {
+        rows.querySelector(`[data-id="${CSS.escape(data.bin.id)}"] .b-pct`)?.classList.add('tick')
+      }
+      fills.set(data.bin.id, fill)
+    } else if (data?.type === 'bin-removed' && fills.has(data.id)) {
+      rows.querySelector(`[data-id="${CSS.escape(data.id)}"]`)?.remove()
+      fills.delete(data.id)
+    }
+  }
+  worker.port.start()
+  addEventListener('pagehide', () => worker.port.postMessage({ op: 'bye' }))
+}
+
+joinSimulation()
 
 /* ---------------------------------------------------------- demo --------
    The live demo is the real app, so it's only loaded as the section comes
@@ -75,11 +105,15 @@ if (range) {
   const count = document.getElementById('calc-count')
   const once = document.getElementById('calc-once')
   const month = document.getElementById('calc-month')
+  const year = document.getElementById('calc-year')
+  const quantities = document.querySelectorAll('[data-calc-qty]')
   const update = () => {
     const bins = Number(range.value)
     count.value = bins
+    for (const q of quantities) q.textContent = bins
     once.textContent = money(bins * 100)
     month.textContent = money(bins * 10)
+    year.textContent = money(bins * 100 + 12 * bins * 10)
   }
   range.addEventListener('input', update)
   update()
@@ -117,4 +151,3 @@ form?.addEventListener('submit', (event) => {
   status.classList.add('is-done')
   status.textContent = `Your email app should open with the message ready to send. If it doesn't, write to ${INBOX}.`
 })
-

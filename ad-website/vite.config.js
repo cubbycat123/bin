@@ -1,6 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import config from './site.config.js'
+import { createSimulation } from '../src/demo/simulation.js'
+import { rowsHtml } from './src/board.js'
+import { calendars } from './build/calendar.js'
 
 // The website builds on its own; the only thing it takes from the dashboard is
 // the demo's build output in public/demo/ (made by `npm run build:demo` in the
@@ -40,6 +43,33 @@ function check(site, { building }) {
   console.warn(`\n[site] ${message}\n(Fine for local preview; \`npm run build:site\` will refuse.)\n`)
 }
 
+// Markup the page is built with rather than written by hand: the hero board
+// starts from the demo's own fleet (the same simulation the demo runs), and
+// the calendar counts are counted, not typed.
+function generated() {
+  let seed = 7
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const now = Date.now()
+  const fleet = createSimulation({ random, now: () => now }).snapshot()
+  const cal = calendars()
+  return {
+    blocks: {
+      'board-rows': rowsHtml(fleet, now),
+      'calendar-fixed': cal.fixed.html,
+      'calendar-sensor': cal.sensor.html,
+    },
+    values: {
+      FLEET_COUNT: fleet.length,
+      FIXED_PICKUPS: cal.fixed.pickups,
+      FIXED_AVG: cal.fixed.average,
+      FIXED_OVER: cal.fixed.overflows,
+      SENSOR_PICKUPS: cal.sensor.pickups,
+      SENSOR_AVG: cal.sensor.average,
+      SENSOR_OVER: cal.sensor.overflows,
+    },
+  }
+}
+
 function siteSettings(site) {
   let building = false
   // Stand-ins for local preview only; a build never gets here without the real ones.
@@ -64,10 +94,13 @@ function siteSettings(site) {
       server.middlewares.use(serveDemoPage)
     },
     transformIndexHtml(html) {
-      const v = values()
+      const { blocks, values: counts } = generated()
+      const v = { ...values(), ...counts }
       // <!-- if:app --> … <!-- /if:app --> only stays when there's a dashboard to sign in to.
       html = html.replace(/<!-- if:app -->([\s\S]*?)<!-- \/if:app -->/g, (_, inner) => (v.SITE_APP_URL ? inner : ''))
-      return html.replace(/%(SITE_NAME|SITE_URL|SITE_EMAIL|SITE_APP_URL|YEAR)%/g, (_, key) => escapeHtml(v[key]))
+      // <!-- build:name --> is replaced with markup made in generated().
+      html = html.replace(/<!-- build:([a-z-]+) -->/g, (match, name) => blocks[name] ?? match)
+      return html.replace(/%([A-Z_]+)%/g, (match, key) => (key in v ? escapeHtml(v[key]) : match))
     },
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\nDisallow: /demo/\n\nSitemap: ${site.url}/sitemap.xml\n` })

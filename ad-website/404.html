@@ -12,31 +12,51 @@
       margin: 0;
       min-height: 100dvh;
       display: grid;
-      place-items: center;
-      padding: 24px;
-      background: linear-gradient(180deg, #d6e0dc 0%, #efe5d2 55%, #f3efe6 100%);
-      color: #17231b;
-      font-family: 'Inter Tight Variable', 'Inter Tight', ui-sans-serif, system-ui, sans-serif;
-      text-align: center;
+      align-content: center;
+      padding: 24px clamp(16px, 6vw, 72px);
+      background: #fff;
+      color: #121212;
+      font: 400 17px/1.5 'IBM Plex Sans Variable', system-ui, sans-serif;
     }
-    h1 { margin: 0; font-size: clamp(2.4rem, 7vw, 4rem); font-weight: 600; letter-spacing: -0.04em; line-height: 1; }
-    em { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; color: #2c5039; }
-    p { margin: 18px 0 30px; color: #3a4a40; font-size: 1.1rem; }
+    .band {
+      display: flex;
+      gap: 18px;
+      padding: 10px 14px;
+      background: #121212;
+      color: #fff;
+      font: 500 12px/1 'IBM Plex Mono', ui-monospace, monospace;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .band span:first-child { color: #ffd100; }
+    h1 {
+      margin: 28px 0 0;
+      font: 800 clamp(3.4rem, 12vw, 8rem)/0.86 'Big Shoulders Variable', 'Arial Narrow', sans-serif;
+    }
+    p { margin: 18px 0 28px; max-width: 36ch; }
     a {
-      display: inline-flex; align-items: center; height: 48px; padding: 0 22px; border-radius: 999px;
-      background: #1f3b2b; color: #f3efe6; font-weight: 600; text-decoration: none;
-      transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 180ms ease;
+      justify-self: start;
+      display: inline-flex;
+      align-items: center;
+      min-height: 48px;
+      padding: 0 20px;
+      border: 1.5px solid #121212;
+      border-radius: 2px;
+      background: #ffd100;
+      color: #121212;
+      font-weight: 600;
+      text-decoration: none;
+      transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease;
     }
     a:active { transform: scale(0.97); }
-    @media (hover: hover) and (pointer: fine) { a:hover { background: #2c5039; } }
-    a:focus-visible { outline: 2px solid #2c5039; outline-offset: 3px; }
+    @media (hover: hover) and (pointer: fine) { a:hover { background: #f2c200; } }
+    a:focus-visible { outline: 2px solid #121212; outline-offset: 3px; }
   </style>
 </head>
 <body>
-  <main>
-    <h1>This bin is <em>empty.</em></h1>
-    <p>There's no page at this address.</p>
-    <a href="/">Back to %SITE_NAME%</a>
-  </main>
+  <div class="band"><span>404</span><span>Not found</span></div>
+  <h1>This bin is empty.</h1>
+  <p>There's no page at this address.</p>
+  <a href="/">Back to %SITE_NAME%</a>
 </body>
 </html>

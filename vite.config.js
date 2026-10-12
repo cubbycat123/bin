@@ -35,7 +35,13 @@ export default defineConfig(({ mode }) => {
     base: demo ? '/demo/' : '/',
     publicDir: demo ? false : 'public',
     build: demo ? { outDir: 'ad-website/public/demo', emptyOutDir: true } : {},
-    worker: { format: 'es' },
+    worker: {
+      format: 'es',
+      // The demo's simulation runs in assets/worker.js. A fixed name (no
+      // content hash) lets the website's own page join the same simulation:
+      // its live board then shows the same bins as the demo frames.
+      ...(demo && { rollupOptions: { output: { entryFileNames: 'assets/[name].js' } } }),
+    },
     // Only the app's own page. Left to itself, Vite looks through every HTML
     // file in the project for libraries to prepare, trips over the 3D sensor
     // page (public/sensor-mount.html loads three.js from a CDN) and then

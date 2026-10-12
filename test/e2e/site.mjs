@@ -102,6 +102,13 @@ try {
   check('every in-page link has a target', brokenAnchors.length === 0, brokenAnchors.join(', '))
   await desktop.screenshot({ path: path.join(shots, 'desktop-hero.png') })
 
+  // The hero's board joins the demo's simulation straight away.
+  await desktop.waitForFunction(() => /live/i.test(document.querySelector('[data-board-state]')?.textContent), null, { timeout: 10000 }).catch(() => {})
+  check('the hero board is live, fullest bin first',
+    /live/i.test(await desktop.locator('[data-board-state]').textContent()) &&
+    (await desktop.locator('[data-board-rows] tr').count()) === 8 &&
+    (await desktop.locator('[data-board-rows] tr .b-name').first().textContent()).startsWith('Food court east'))
+
   // The demo frames load as the section comes near, not before.
   check('demo not loaded before it is needed', (await desktop.locator('.frame iframe').count()) === 0)
   await desktop.locator('#demo').scrollIntoViewIfNeeded()
@@ -120,11 +127,17 @@ try {
   // Emptied: 0%, or a point or two if its sensor has reported since.
   const fill = await dash.locator('.bin-card', { hasText: first }).locator('.fillbar-num').textContent().catch(() => '')
   check('a tap on the phone reaches the dashboard', parseInt(fill, 10) < 10, `${first} reads ${fill}`)
+  // ...and the board at the top of the page: one simulation for all of them.
+  const boardFill = await desktop.locator('[data-board-rows] tr', { hasText: first }).locator('.b-pct').textContent().catch(() => '')
+  check('and the board at the top of the page', parseInt(boardFill, 10) < 10, `${first} reads ${boardFill}`)
   await desktop.locator('#demo').screenshot({ path: path.join(shots, 'desktop-demo.png') })
 
   // Pricing is arithmetic on the published prices.
   await desktop.locator('#calc-bins').fill('35')
-  check('price calculator', (await desktop.locator('#calc-once').textContent()) === '$3,500' && (await desktop.locator('#calc-month').textContent()) === '$350')
+  check('price calculator',
+    (await desktop.locator('#calc-once').textContent()) === '$3,500' &&
+    (await desktop.locator('#calc-month').textContent()) === '$350' &&
+    (await desktop.locator('#calc-year').textContent()) === '$7,700')
 
   // The pilot form checks itself, then hands over to the email app.
   await desktop.locator('#pilot').scrollIntoViewIfNeeded()
@@ -150,8 +163,9 @@ try {
 
   await scrollThrough(desktop)
   await desktop.waitForTimeout(1200)
-  const hidden = await desktop.evaluate(() => [...document.querySelectorAll('.reveal')].filter((el) => getComputedStyle(el).opacity !== '1').length)
-  check('everything has appeared after scrolling through', hidden === 0, `${hidden} still hidden`)
+  // The calendar bars start flat and rise once seen: all of them, by now.
+  const flat = await desktop.evaluate(() => [...document.querySelectorAll('.cal-bar')].filter((el) => el.getBoundingClientRect().height < 1).length)
+  check('the calendars have drawn after scrolling through', flat === 0, `${flat} bars still flat`)
   await desktop.screenshot({ path: path.join(shots, 'desktop-full.png'), fullPage: true })
 
   // --- phone
@@ -217,8 +231,11 @@ try {
   const noJs = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 800 } })
   const plain = await noJs.newPage()
   await plain.goto(`${site.url}/`)
-  check('without JavaScript nothing is hidden',
-    (await plain.evaluate(() => [...document.querySelectorAll('.reveal')].every((el) => getComputedStyle(el).opacity === '1'))))
+  check('without JavaScript the board and calendars are there',
+    await plain.evaluate(() =>
+      document.querySelectorAll('[data-board-rows] tr').length === 8 &&
+      document.querySelectorAll('.cal-day').length === 56 &&
+      [...document.querySelectorAll('.cal-bar')].every((el) => el.getBoundingClientRect().height >= 1)))
 
   check('no console errors, page errors or failed requests', problems.length === 0, problems.slice(0, 5).join(' | '))
 } finally {

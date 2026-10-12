@@ -3,25 +3,37 @@
 
    Public works, not a startup template. The visual language comes from the
    things around a bin: civic signage (Big Shoulders was drawn for Chicago's
-   street signs), the black band across the top of transit signs, engineering
-   drawings and datasheets, a city's collection calendar, a weigh-station
-   ticket, a paper form.
+   street signs), green guide signs with white lettering, the band across the
+   top of a transit sign, engineering drawings and datasheets, a city's
+   collection calendar, a weigh-station ticket, a paper form.
 
-   Colour follows the dashboard's rule: ink on white, and status colours only
-   where they mean a bin's status. Safety yellow marks what you can press.
-   No gradients, glows or shadows: hairlines and solid fills.
+   Colour: forest greens, laid on in full fields the way a guide sign is,
+   with leaf green for what you can press. The dashboard's status colours
+   appear only where they mean a bin's status. No gradients, glows or
+   shadows: hairlines and solid fills.
    ========================================================================== */
 
 :root {
-  --paper: #ffffff;
-  --panel: #f0f0ec;
-  --ink: #121212;
-  --ink-2: #2e2e2b;
-  --muted: #5d5d58;
-  --rule: #121212;
-  --rule-soft: #d9d9d4;
-  --signal: #ffd100; /* safety yellow */
-  --signal-press: #f2c200;
+  --paper: #f4f5ef;
+  --card: #ffffff;
+  --panel: #e6ebdf;
+  --ink: #14221a;
+  --ink-2: #2f3c33;
+  --muted: #5a675e;
+  --rule: #14221a;
+  --rule-soft: #cdd5c6;
+
+  --forest: #1f3b2b;
+  --forest-2: #2c5039;
+  --deep: #14261b;
+  --deeper: #0f1d14;
+  --moss: #4d6b41;
+  --leaf: #b9d3a4;
+  --leaf-2: #cde3b9;
+  --on-dark: #eef2ea;
+  --on-dark-2: #cdd8cb;
+  --on-dark-muted: #9fb0a2;
+  --line-dark: rgb(238 242 234 / 0.18);
 
   /* The dashboard's status colours (src/index.css), so a full bin is the
      same red here as there. */
@@ -34,7 +46,7 @@
   --sans: 'IBM Plex Sans Variable', 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
-  --max: 1240px;
+  --max: 1280px;
   --gutter: clamp(16px, 4vw, 40px);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
@@ -81,13 +93,23 @@ figure {
 }
 
 ::selection {
-  background: var(--signal);
-  color: var(--ink);
+  background: var(--leaf);
+  color: var(--deep);
 }
 
 :focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--forest);
   outline-offset: 3px;
+}
+
+/* On green, the focus ring is leaf. */
+.masthead :focus-visible,
+.hero :focus-visible,
+.demo :focus-visible,
+.section--forest :focus-visible,
+.section--deep :focus-visible,
+.footer :focus-visible {
+  outline-color: var(--leaf);
 }
 
 .wrap {
@@ -110,8 +132,8 @@ figure {
   top: -100px;
   z-index: 100;
   padding: 10px 14px;
-  background: var(--signal);
-  color: var(--ink);
+  background: var(--leaf);
+  color: var(--deep);
   font-weight: 600;
   text-decoration: none;
 }
@@ -126,14 +148,14 @@ h1,
 h2 {
   font-family: var(--display);
   font-weight: 800;
-  line-height: 0.9;
+  line-height: 0.92;
   letter-spacing: -0.005em;
   text-wrap: balance;
 }
 
 h2 {
   font-weight: 750;
-  font-size: clamp(2.4rem, 5.4vw, 4.4rem);
+  font-size: clamp(2.4rem, 5.2vw, 4.3rem);
 }
 
 h3 {
@@ -151,10 +173,10 @@ h3 {
   gap: 10px;
   min-height: 48px;
   padding: 0 20px;
-  border: 1.5px solid var(--ink);
+  border: 1.5px solid currentColor;
   border-radius: 2px;
   background: transparent;
-  color: var(--ink);
+  color: inherit;
   font: 600 16px/1 var(--sans);
   text-decoration: none;
   cursor: pointer;
@@ -167,8 +189,21 @@ h3 {
   transform: scale(0.97);
 }
 
-.btn-signal {
-  background: var(--signal);
+.btn-primary {
+  background: var(--forest);
+  border-color: var(--forest);
+  color: var(--on-dark);
+}
+
+.btn-leaf {
+  background: var(--leaf);
+  border-color: var(--leaf);
+  color: var(--deep);
+}
+
+.btn-light {
+  color: var(--on-dark);
+  border-color: rgb(238 242 234 / 0.55);
 }
 
 .btn-sm {
@@ -178,11 +213,16 @@ h3 {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .btn-signal:hover {
-    background: var(--signal-press);
+  .btn-primary:hover {
+    background: var(--forest-2);
+    border-color: var(--forest-2);
   }
-  .btn-plain:hover {
-    background: var(--panel);
+  .btn-leaf:hover {
+    background: var(--leaf-2);
+    border-color: var(--leaf-2);
+  }
+  .btn-light:hover {
+    background: rgb(238 242 234 / 0.08);
   }
 }
 
@@ -192,8 +232,9 @@ h3 {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: var(--paper);
-  border-bottom: 1px solid var(--rule);
+  background: var(--deep);
+  color: var(--on-dark);
+  border-bottom: 1px solid var(--deeper);
   padding-top: env(safe-area-inset-top, 0px);
 }
 
@@ -220,6 +261,10 @@ h3 {
   fill: none;
 }
 
+.mark-fill {
+  stroke: var(--leaf);
+}
+
 .masthead-nav {
   display: flex;
   gap: 24px;
@@ -229,15 +274,17 @@ h3 {
 }
 
 .masthead-nav a {
-  text-decoration: none;
   padding: 6px 0;
-  background: linear-gradient(var(--ink), var(--ink)) no-repeat left bottom / 0 1.5px;
-  transition: background-size 200ms var(--ease-out);
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 6px;
+  transition: text-decoration-color 160ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .masthead-nav a:hover {
-    background-size: 100% 1.5px;
+    text-decoration-color: var(--leaf);
   }
 }
 
@@ -252,32 +299,46 @@ h3 {
 
 /* ------------------------------------------------------------- hero ---- */
 
+/* A guide sign: one green field, white lettering. */
 .hero {
-  padding: clamp(36px, 6vw, 72px) 0 clamp(56px, 8vw, 104px);
+  background: var(--forest);
+  color: var(--on-dark);
+}
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: clamp(32px, 4.5vw, 64px);
+  align-items: center;
+  padding: clamp(36px, 5vw, 64px) 0 clamp(40px, 5vw, 64px);
+}
+
+.hero-plate {
+  display: inline-block;
+  margin-bottom: 22px;
+  padding: 6px 10px;
+  border: 1.5px solid var(--leaf);
+  border-radius: 3px;
+  color: var(--leaf);
+  font: 500 12px/1.2 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .hero h1 {
-  font-size: clamp(3.6rem, 11.2vw, 10.4rem);
+  font-size: clamp(3.6rem, 7.6vw, 7.6rem);
   /* Big Shoulders has long descenders: any tighter and the p and y of
      "Empty" run into the line below. */
-  line-height: 1.04;
-  margin-left: -0.04em; /* optically flush with the text below */
-}
-
-.hero-row {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr);
-  gap: clamp(32px, 5vw, 72px);
-  align-items: start;
-  margin-top: clamp(28px, 4vw, 48px);
-  padding-top: 24px;
-  border-top: 1.5px solid var(--rule);
+  line-height: 1.02;
+  margin-left: -0.03em; /* optically flush with the text below */
 }
 
 .lead {
-  font-size: clamp(19px, 1.8vw, 22px);
+  margin-top: 22px;
+  max-width: 36ch;
+  color: var(--on-dark-2);
+  font-size: clamp(18px, 1.7vw, 21px);
   line-height: 1.45;
-  max-width: 34ch;
 }
 
 .hero-actions {
@@ -288,15 +349,17 @@ h3 {
 }
 
 .hero-note {
-  margin-top: 20px;
+  margin-top: 18px;
+  max-width: 44ch;
+  color: var(--on-dark-muted);
   font: 400 13px/1.5 var(--mono);
-  color: var(--muted);
-  max-width: 40ch;
 }
 
 /* The collection board: the demo fleet, fullest first. */
 .board {
-  border: 1.5px solid var(--rule);
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--deeper);
 }
 
 .board-head {
@@ -304,15 +367,15 @@ h3 {
   justify-content: space-between;
   gap: 12px;
   padding: 9px 14px;
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--deep);
+  color: var(--on-dark);
   font: 500 12px/1.3 var(--mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 [data-board-state] {
-  color: var(--signal);
+  color: var(--leaf);
 }
 
 .board table {
@@ -406,10 +469,10 @@ h3 {
 
 @keyframes tick {
   from {
-    background-color: rgb(255 209 0 / 0.7);
+    background-color: rgb(185 211 164 / 0.95);
   }
   to {
-    background-color: rgb(255 209 0 / 0);
+    background-color: rgb(185 211 164 / 0);
   }
 }
 
@@ -450,12 +513,57 @@ h3 {
   color: var(--muted);
 }
 
+/* The facts, along the bottom of the sign. */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-block: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line-dark);
+}
+
+.facts li {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 20px 20px 26px 0;
+}
+
+.facts li + li {
+  padding-left: 20px;
+  border-left: 1px solid var(--line-dark);
+}
+
+.facts b {
+  font: 800 clamp(30px, 3vw, 40px)/1 var(--display);
+  color: var(--leaf);
+}
+
+.facts span {
+  color: var(--on-dark-2);
+  font: 400 13px/1.45 var(--mono);
+}
+
 @media (max-width: 1080px) {
-  .hero-row {
+  .hero-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .lead {
     max-width: 44ch;
+  }
+}
+
+@media (max-width: 760px) {
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .facts li:nth-child(3) {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .facts li:nth-child(n + 3) {
+    border-top: 1px solid var(--line-dark);
   }
 }
 
@@ -484,40 +592,64 @@ h3 {
 /* --------------------------------------------------------- sections ---- */
 
 .section {
-  padding-bottom: clamp(64px, 9vw, 120px);
+  padding-bottom: clamp(56px, 7vw, 96px);
 }
 
-/* The black band across the top of a transit sign. */
+.section--panel {
+  background: var(--panel);
+}
+
+.section--forest {
+  background: var(--forest);
+  color: var(--on-dark);
+}
+
+.section--deep {
+  background: var(--deep);
+  color: var(--on-dark);
+}
+
+/* The band across the top of a transit sign. */
 .band {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--deep);
+  color: var(--on-dark);
   font: 500 12px/1 var(--mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.band--dark {
+  background: var(--deeper);
 }
 
 .band .wrap {
   display: flex;
   gap: 18px;
   align-items: center;
-  height: 34px;
+  height: 36px;
 }
 
 .band span:first-child {
-  color: var(--signal);
+  color: var(--leaf);
 }
 
 .intro {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  gap: 20px clamp(32px, 5vw, 72px);
+  gap: 18px clamp(32px, 5vw, 72px);
   align-items: end;
-  padding: clamp(40px, 6vw, 72px) 0 clamp(32px, 4vw, 48px);
+  padding: clamp(36px, 5vw, 60px) 0 clamp(28px, 3.5vw, 44px);
 }
 
 .intro p {
   max-width: 46ch;
   color: var(--ink-2);
+}
+
+.section--forest .intro p,
+.section--deep .intro p,
+.demo .intro p {
+  color: var(--on-dark-2);
 }
 
 @media (max-width: 860px) {
@@ -567,6 +699,7 @@ h3 {
 }
 
 .cal {
+  background: var(--card);
   border-top: 1px solid var(--rule-soft);
   border-left: 1px solid var(--rule-soft);
 }
@@ -614,8 +747,8 @@ h3 {
   left: 5px;
   bottom: 6px;
   padding: 2px 4px;
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--forest);
+  color: var(--on-dark);
   font: 500 11px/1 var(--mono);
 }
 
@@ -666,6 +799,7 @@ h3 {
 
 .cal-stats dd {
   font: 750 clamp(32px, 3.4vw, 44px)/1 var(--display);
+  color: var(--forest);
 }
 
 .calendars figcaption {
@@ -688,8 +822,8 @@ h3 {
 
 .key-pickup {
   padding: 2px 4px;
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--forest);
+  color: var(--on-dark);
   font-size: 11px;
   line-height: 1;
 }
@@ -702,7 +836,6 @@ h3 {
   text-transform: uppercase;
 }
 
-.key + .key,
 .calendars figcaption .key:not(:first-child) {
   margin-left: 14px;
 }
@@ -753,6 +886,7 @@ h3 {
    dimension lines with their extension lines. */
 .drawing {
   align-self: start;
+  background: var(--card);
   border: 1.5px solid var(--rule);
   padding: 18px 18px 0;
 }
@@ -770,17 +904,17 @@ h3 {
 }
 
 .drawing .lid {
-  fill: var(--ink);
+  fill: var(--forest);
 }
 
 .drawing .sensor {
-  fill: var(--signal);
+  fill: var(--leaf);
   stroke: var(--ink);
   stroke-width: 1.4;
 }
 
 .drawing .eye {
-  fill: var(--paper);
+  fill: var(--card);
   stroke: var(--ink);
   stroke-width: 1.4;
 }
@@ -792,14 +926,14 @@ h3 {
 }
 
 .drawing .hatch-line {
-  stroke: var(--ink);
-  stroke-width: 0.8;
+  stroke: var(--moss);
+  stroke-width: 0.9;
 }
 
 .drawing .pulse,
 .drawing .wave {
   fill: none;
-  stroke: var(--ink);
+  stroke: var(--forest);
   stroke-width: 1.4;
   stroke-linecap: round;
 }
@@ -857,7 +991,7 @@ h3 {
 /* Set on the hatching: a white outline keeps it legible. */
 .drawing .callout--soft {
   paint-order: stroke;
-  stroke: var(--paper);
+  stroke: var(--card);
   stroke-width: 6px;
   stroke-linejoin: round;
 }
@@ -922,6 +1056,7 @@ h3 {
   grid-column: 1 !important;
   grid-row: 1 / span 3;
   font: 800 34px/0.9 var(--display);
+  color: var(--forest);
 }
 
 .notes p {
@@ -932,8 +1067,8 @@ h3 {
   margin: 12px 0 0;
   padding: 12px 14px;
   overflow-x: auto;
-  background: var(--panel);
-  border-left: 3px solid var(--signal);
+  background: var(--card);
+  border-left: 3px solid var(--moss);
   font: 400 13px/1.6 var(--mono);
 }
 
@@ -949,16 +1084,8 @@ h3 {
 /* ---------------------------------------------------- 03 · live demo ---- */
 
 .demo {
-  background: var(--ink);
-  color: #efefea;
-}
-
-.band--ink {
-  border-bottom: 1px solid #3a3a37;
-}
-
-.demo .intro p {
-  color: #c9c9c3;
+  background: var(--deep);
+  color: var(--on-dark);
 }
 
 .demo-stage {
@@ -975,14 +1102,14 @@ h3 {
   gap: 12px;
   margin-top: 10px;
   font: 400 12px/1.4 var(--mono);
-  color: #a3a39d;
+  color: var(--on-dark-muted);
 }
 
 .frame {
   position: relative;
   overflow: hidden;
-  background: #1d1d1b;
-  border: 1px solid #45453f;
+  background: var(--deeper);
+  border: 1px solid var(--line-dark);
 }
 
 .demo-browser .frame {
@@ -991,7 +1118,7 @@ h3 {
 
 .demo-phone .frame {
   height: 640px;
-  border: 8px solid #2c2c29;
+  border: 8px solid var(--deeper);
   border-radius: 30px;
 }
 
@@ -1026,11 +1153,7 @@ h3 {
   gap: 16px 24px;
   margin-top: 36px;
   font: 400 13px/1.5 var(--mono);
-  color: #a3a39d;
-}
-
-.demo .btn-signal {
-  border-color: var(--signal);
+  color: var(--on-dark-muted);
 }
 
 .narrow-only {
@@ -1080,6 +1203,7 @@ h3 {
 }
 
 .spec-table dt {
+  color: var(--forest);
   font: 500 12px/1.9 var(--mono);
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -1132,51 +1256,45 @@ h3 {
 
 /* -------------------------------------------------------- 05 · pricing ---- */
 
+/* Two price signs and the ticket, side by side. */
 .pricing {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: 40px clamp(32px, 5vw, 72px);
-  padding-top: clamp(40px, 6vw, 72px);
-  align-items: start;
-}
-
-.prices h2 {
-  margin-bottom: 28px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: clamp(14px, 2vw, 24px);
+  align-items: stretch;
 }
 
 .price {
   display: flex;
-  align-items: baseline;
-  gap: 18px;
-  padding: 22px 0 18px;
-  border-top: 1.5px solid var(--rule);
-}
-
-.price-n {
-  font: 800 clamp(64px, 9vw, 112px)/0.9 var(--display);
-  min-width: 2.2ch;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 36px;
+  min-height: 300px;
+  padding: 22px 24px 26px;
+  background: var(--forest);
+  color: var(--on-dark);
+  border-radius: 3px;
 }
 
 .price-u {
-  font: 500 13px/1.4 var(--mono);
-  letter-spacing: 0.04em;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-dark);
+  color: var(--leaf);
+  font: 500 12px/1.4 var(--mono);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
-.price-note {
-  padding-top: 14px;
-  border-top: 1.5px solid var(--rule);
-  color: var(--ink-2);
+.price-n {
+  font: 800 clamp(84px, 9.6vw, 140px)/0.86 var(--display);
 }
 
 /* A weigh-station ticket: thermal paper, a perforated top and bottom. */
 .ticket {
   --perf: 8px;
-  max-width: 420px;
-  justify-self: end;
   width: 100%;
-  padding: 30px 26px 30px;
-  background: var(--panel);
+  padding: 30px 26px;
+  background: var(--card);
   font-family: var(--mono);
   font-size: 14px;
   -webkit-mask:
@@ -1213,7 +1331,7 @@ h3 {
 .ticket input[type='range'] {
   width: 100%;
   margin: 12px 0 18px;
-  accent-color: var(--ink);
+  accent-color: var(--forest);
 }
 
 .ticket-lines {
@@ -1261,6 +1379,7 @@ h3 {
 .ticket-total dd {
   font: 800 40px/1 var(--display);
   letter-spacing: 0;
+  color: var(--forest);
 }
 
 .ticket-foot {
@@ -1270,12 +1389,26 @@ h3 {
   text-align: center;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 960px) {
   .pricing {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
   .ticket {
-    justify-self: start;
+    grid-column: 1 / -1;
+  }
+  .price {
+    min-height: 220px;
+  }
+}
+
+@media (max-width: 480px) {
+  .price {
+    min-height: 0;
+    gap: 24px;
+    padding: 16px 16px 20px;
+  }
+  .price-n {
+    font-size: clamp(60px, 18vw, 84px);
   }
 }
 
@@ -1285,14 +1418,18 @@ h3 {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 24px clamp(32px, 5vw, 72px);
-  padding-top: clamp(40px, 6vw, 72px);
+  padding-top: clamp(36px, 5vw, 60px);
   align-items: end;
+}
+
+.about h2 {
+  color: var(--on-dark);
 }
 
 .about-text {
   display: grid;
   gap: 14px;
-  color: var(--ink-2);
+  color: var(--on-dark-2);
 }
 
 @media (max-width: 860px) {
@@ -1307,7 +1444,7 @@ h3 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 clamp(32px, 5vw, 72px);
-  padding-top: clamp(32px, 5vw, 56px);
+  padding-top: clamp(28px, 4vw, 48px);
 }
 
 .faq div {
@@ -1317,6 +1454,7 @@ h3 {
 
 .faq dt {
   font: 750 clamp(22px, 2.2vw, 26px)/1.1 var(--display);
+  color: var(--forest);
 }
 
 .faq dd {
@@ -1336,7 +1474,7 @@ h3 {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   gap: 40px clamp(32px, 5vw, 72px);
-  padding-top: clamp(40px, 6vw, 72px);
+  padding-top: clamp(36px, 5vw, 60px);
   align-items: start;
 }
 
@@ -1346,12 +1484,39 @@ h3 {
 }
 
 .pilot-copy p {
-  color: var(--ink-2);
+  color: var(--on-dark-2);
   max-width: 40ch;
+}
+
+.pilot-steps {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line-dark);
+}
+
+.pilot-steps li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line-dark);
+}
+
+.pilot-steps b {
+  font: 800 26px/1 var(--display);
+  color: var(--leaf);
+}
+
+.pilot-steps span {
+  color: var(--on-dark-2);
 }
 
 .pilot-direct {
   font: 400 14px var(--mono);
+}
+
+.pilot-direct a {
+  color: var(--leaf);
 }
 
 /* A paper form: ruled, numbered fields. */
@@ -1359,8 +1524,9 @@ h3 {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0 24px;
-  border: 1.5px solid var(--rule);
   padding: 0 22px 22px;
+  background: var(--card);
+  color: var(--ink);
 }
 
 .paper-title {
@@ -1370,15 +1536,15 @@ h3 {
   gap: 12px;
   margin: 0 -22px 6px;
   padding: 9px 22px;
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--forest);
+  color: var(--on-dark);
   font: 500 12px/1.3 var(--mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .paper-title span:last-child {
-  color: #a3a39d;
+  color: var(--on-dark-muted);
   text-transform: none;
   letter-spacing: 0;
 }
@@ -1400,7 +1566,7 @@ h3 {
 }
 
 .field-n {
-  color: var(--muted);
+  color: var(--moss);
   margin-right: 4px;
 }
 
@@ -1432,14 +1598,14 @@ h3 {
 
 .field select {
   appearance: none;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%23121212' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 4px center / 12px 8px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%2314221a' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 4px center / 12px 8px;
 }
 
 .field input:focus,
 .field select:focus,
 .field textarea:focus {
   outline: none;
-  background-color: rgb(255 209 0 / 0.18);
+  background-color: rgb(185 211 164 / 0.3);
 }
 
 .field :focus-visible {
@@ -1456,6 +1622,10 @@ h3 {
   gap: 12px;
   justify-items: start;
   margin-top: 22px;
+}
+
+.paper-submit :focus-visible {
+  outline-color: var(--forest);
 }
 
 .form-status {
@@ -1490,8 +1660,9 @@ h3 {
 /* --------------------------------------------------------------- footer ---- */
 
 .footer {
-  border-top: 1.5px solid var(--rule);
-  padding: 28px 0 calc(28px + env(safe-area-inset-bottom, 0px));
+  background: var(--deeper);
+  color: var(--on-dark);
+  padding: 30px 0 calc(30px + env(safe-area-inset-bottom, 0px));
 }
 
 .footer-row {
@@ -1503,7 +1674,7 @@ h3 {
 
 .footer-note {
   font: 400 13px/1.5 var(--mono);
-  color: var(--muted);
+  color: var(--on-dark-muted);
 }
 
 .footer-links {
@@ -1516,8 +1687,10 @@ h3 {
 
 .footer-legal {
   margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-dark);
   font: 400 12px/1.5 var(--mono);
-  color: var(--muted);
+  color: var(--on-dark-muted);
 }
 
 @media (max-width: 760px) {

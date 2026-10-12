@@ -30,7 +30,7 @@
   <header class="masthead">
     <div class="wrap masthead-row">
       <a class="wordmark" href="#top" aria-label="%SITE_NAME% home">
-        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4.6h18" stroke="currentColor" stroke-width="2.2"/><path d="M5 7.2h14l-1.3 12.9a1.6 1.6 0 0 1-1.6 1.4H7.9a1.6 1.6 0 0 1-1.6-1.4Z" fill="currentColor"/><path d="M7.3 11.6h9.4" stroke="#ffd100" stroke-width="2.4"/></svg>
+        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4.6h18" stroke="currentColor" stroke-width="2.2"/><path d="M5 7.2h14l-1.3 12.9a1.6 1.6 0 0 1-1.6 1.4H7.9a1.6 1.6 0 0 1-1.6-1.4Z" fill="currentColor"/><path class="mark-fill" d="M7.3 11.6h9.4" stroke-width="2.4"/></svg>
         %SITE_NAME%
       </a>
       <nav class="masthead-nav" aria-label="Main">
@@ -40,48 +40,55 @@
         <a href="#faq">Questions</a>
         <!-- if:app --><a href="%SITE_APP_URL%">Sign in</a><!-- /if:app -->
       </nav>
-      <a class="btn btn-signal btn-sm" href="#pilot">Request a pilot</a>
+      <a class="btn btn-leaf btn-sm" href="#pilot">Request a pilot</a>
     </div>
   </header>
 
   <main id="main">
 
-    <!-- Hero: the headline, and the demo fleet on a live board. -->
+    <!-- Hero: a guide sign. The headline and the demo fleet on a live board,
+         on one green field, with the facts along the bottom. -->
     <section class="hero" id="top">
-      <div class="wrap">
-        <h1>Empty the full bins first.</h1>
-        <div class="hero-row">
-          <div class="hero-copy">
-            <p class="lead">
-              A sensor under each bin's lid reports how full it is, every 30 minutes. Your crew
-              gets one list, fullest first, instead of a fixed round past every bin.
-            </p>
-            <div class="hero-actions">
-              <a class="btn btn-signal" href="#pilot">Request a free pilot</a>
-              <a class="btn btn-plain" href="#demo">Try the live demo <span aria-hidden="true">↓</span></a>
-            </div>
-            <p class="hero-note">Free 30-day pilots for Canadian campuses, malls, venues and hospitals.</p>
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="hero-plate">Fill-level sensors · facility waste bins</p>
+          <h1>Empty the full bins first.</h1>
+          <p class="lead">
+            A sensor under each bin's lid reports how full it is, every 30 minutes. Your crew
+            gets one list, fullest first, instead of a fixed round past every bin.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-leaf" href="#pilot">Request a free pilot</a>
+            <a class="btn btn-light" href="#demo">Try the live demo <span aria-hidden="true">↓</span></a>
           </div>
-
-          <figure class="board" data-board>
-            <figcaption class="board-head">
-              <span>Collection board · demo site</span>
-              <span data-board-state>Simulated</span>
-            </figcaption>
-            <table>
-              <caption class="sr-only">The demo's simulated bins, fullest first.</caption>
-              <thead>
-                <tr><th scope="col" class="b-n">No.</th><th scope="col">Bin</th><th scope="col">Fill</th><th scope="col" class="b-status">Status</th><th scope="col" class="b-seen">Last reading</th></tr>
-              </thead>
-              <tbody data-board-rows><!-- build:board-rows --></tbody>
-            </table>
-            <p class="board-foot">
-              The demo's %FLEET_COUNT% simulated sensors, sped up. It's the same fleet as the demo
-              further down: empty a bin there and it drops here.
-            </p>
-          </figure>
+          <p class="hero-note">Free 30-day pilots for Canadian campuses, malls, venues and hospitals.</p>
         </div>
+
+        <figure class="board" data-board>
+          <figcaption class="board-head">
+            <span>Collection board · demo site</span>
+            <span data-board-state>Simulated</span>
+          </figcaption>
+          <table>
+            <caption class="sr-only">The demo's simulated bins, fullest first.</caption>
+            <thead>
+              <tr><th scope="col" class="b-n">No.</th><th scope="col">Bin</th><th scope="col">Fill</th><th scope="col" class="b-status">Status</th><th scope="col" class="b-seen">Last reading</th></tr>
+            </thead>
+            <tbody data-board-rows><!-- build:board-rows --></tbody>
+          </table>
+          <p class="board-foot">
+            The demo's %FLEET_COUNT% simulated sensors, sped up. It's the same fleet as the demo
+            further down: empty a bin there and it drops here.
+          </p>
+        </figure>
       </div>
+
+      <ul class="wrap facts" aria-label="At a glance">
+        <li><b>30 min</b><span>between readings, from every bin</span></li>
+        <li><b>LoRaWAN</b><span>long-range radio: no Wi-Fi or SIM card at the bin</span></li>
+        <li><b>0 wires</b><span>battery-powered, under the lid of the bins you have</span></li>
+        <li><b>6 h</b><span>without a reading and a sensor is flagged, never taken for empty</span></li>
+      </ul>
     </section>
 
     <!-- 01 -->
@@ -128,7 +135,7 @@
     </section>
 
     <!-- 02 -->
-    <section class="section" id="how" aria-labelledby="how-title">
+    <section class="section section--panel" id="how" aria-labelledby="how-title">
       <div class="band"><div class="wrap"><span>02</span><span>How it works</span></div></div>
       <div class="wrap how">
         <div class="intro">
@@ -206,7 +213,7 @@
 
     <!-- 03 -->
     <section class="section demo" id="demo" aria-labelledby="demo-title">
-      <div class="band band--ink"><div class="wrap"><span>03</span><span>Live demo</span></div></div>
+      <div class="band band--dark"><div class="wrap"><span>03</span><span>Live demo</span></div></div>
       <div class="wrap">
         <div class="intro">
           <h2 id="demo-title">The real dashboard and crew app, on simulated bins.</h2>
@@ -233,7 +240,7 @@
         </div>
 
         <p class="demo-foot">
-          <a class="btn btn-signal" href="/demo/" target="_blank" rel="noopener">
+          <a class="btn btn-leaf" href="/demo/" target="_blank" rel="noopener">
             Open the full demo <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span>
           </a>
           <span>Bins fill sped up: a busy one goes from half full to overflowing in a few minutes.</span>
@@ -278,15 +285,17 @@
     </section>
 
     <!-- 05 -->
-    <section class="section" id="pricing" aria-labelledby="pricing-title">
+    <section class="section section--panel" id="pricing" aria-labelledby="pricing-title">
       <div class="band"><div class="wrap"><span>05</span><span>Pricing</span></div></div>
-      <div class="wrap pricing">
-        <div class="prices">
+      <div class="wrap">
+        <div class="intro">
           <h2 id="pricing-title">Per sensor. Nothing else.</h2>
-          <p class="price"><span class="price-n">$100</span><span class="price-u">per sensor, once</span></p>
-          <p class="price"><span class="price-n">$10</span><span class="price-u">per sensor, per month</span></p>
-          <p class="price-note">Pilots are free for the first 30 days.</p>
+          <p>Two prices, both per sensor, so the cost grows with the bins you actually monitor. Pilots are free for the first 30 days.</p>
         </div>
+      </div>
+      <div class="wrap pricing">
+        <p class="price"><span class="price-u">Per sensor, once</span><span class="price-n">$100</span></p>
+        <p class="price"><span class="price-u">Per sensor, per month</span><span class="price-n">$10</span></p>
 
         <form class="ticket" data-calc aria-labelledby="calc-title">
           <p class="ticket-title" id="calc-title">Estimate</p>
@@ -308,8 +317,8 @@
     </section>
 
     <!-- 06 -->
-    <section class="section" id="about" aria-labelledby="about-title">
-      <div class="band"><div class="wrap"><span>06</span><span>Who's behind it</span></div></div>
+    <section class="section section--forest" id="about" aria-labelledby="about-title">
+      <div class="band band--dark"><div class="wrap"><span>06</span><span>Who's behind it</span></div></div>
       <div class="wrap about">
         <h2 id="about-title">Two students, one working prototype, no customers yet.</h2>
         <div class="about-text">
@@ -361,12 +370,17 @@
     </section>
 
     <!-- 08 -->
-    <section class="section pilot" id="pilot" aria-labelledby="pilot-title">
-      <div class="band"><div class="wrap"><span>08</span><span>Pilot request</span></div></div>
+    <section class="section section--deep pilot" id="pilot" aria-labelledby="pilot-title">
+      <div class="band band--dark"><div class="wrap"><span>08</span><span>Pilot request</span></div></div>
       <div class="wrap pilot-grid">
         <div class="pilot-copy">
           <h2 id="pilot-title">Try it free for 30 days.</h2>
           <p>For Canadian universities, malls, venues and hospitals. Tell us a little about your site and we'll be in touch.</p>
+          <ol class="pilot-steps">
+            <li><b>01</b><span>You send this request. It opens in your own email app, so you see exactly what's sent.</span></li>
+            <li><b>02</b><span>We get in touch about your site.</span></li>
+            <li><b>03</b><span>We get sensors to you. The first 30 days are free.</span></li>
+          </ol>
           <p class="pilot-direct">Or write to <a href="mailto:%SITE_EMAIL%">%SITE_EMAIL%</a></p>
         </div>
 
@@ -402,7 +416,7 @@
             <textarea id="f-message" name="message" rows="3" placeholder="Roughly how many bins, what kind, who empties them"></textarea>
           </div>
           <div class="field--wide paper-submit">
-            <button class="btn btn-signal" type="submit">Write the request <span aria-hidden="true">→</span></button>
+            <button class="btn btn-primary" type="submit">Write the request <span aria-hidden="true">→</span></button>
             <p class="form-status" id="form-status" role="status" aria-live="polite">Opens your email app with the message written. Nothing is sent until you press send.</p>
           </div>
         </form>
@@ -413,7 +427,7 @@
   <footer class="footer">
     <div class="wrap footer-row">
       <a class="wordmark" href="#top">
-        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4.6h18" stroke="currentColor" stroke-width="2.2"/><path d="M5 7.2h14l-1.3 12.9a1.6 1.6 0 0 1-1.6 1.4H7.9a1.6 1.6 0 0 1-1.6-1.4Z" fill="currentColor"/><path d="M7.3 11.6h9.4" stroke="#ffd100" stroke-width="2.4"/></svg>
+        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4.6h18" stroke="currentColor" stroke-width="2.2"/><path d="M5 7.2h14l-1.3 12.9a1.6 1.6 0 0 1-1.6 1.4H7.9a1.6 1.6 0 0 1-1.6-1.4Z" fill="currentColor"/><path class="mark-fill" d="M7.3 11.6h9.4" stroke-width="2.4"/></svg>
         %SITE_NAME%
       </a>
       <p class="footer-note">Fill-level sensors for facility waste bins. Mississauga, Ontario.</p>

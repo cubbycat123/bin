@@ -106,13 +106,13 @@ try {
     <style>
       @font-face { font-family: 'Big Shoulders'; font-weight: 100 900; src: url(${font('@fontsource-variable/big-shoulders', 'big-shoulders-latin-opsz-normal.woff2')}); }
       @font-face { font-family: 'Plex Mono'; font-weight: 500; src: url(${font('@fontsource/ibm-plex-mono', 'ibm-plex-mono-latin-500-normal.woff2')}); }
-      body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #fff; color: #121212; }
+      body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #1f3b2b; color: #eef2ea; }
       .band { position: absolute; inset: 0 0 auto; height: 52px; padding: 0 64px; display: flex; align-items: center; gap: 22px;
-        background: #121212; color: #fff; font: 500 17px 'Plex Mono', monospace; letter-spacing: 0.08em; text-transform: uppercase; }
-      .band b { font-weight: 500; color: #ffd100; }
-      h1 { position: absolute; top: 112px; left: 60px; width: 600px; margin: 0; font: 800 132px/0.9 'Big Shoulders', sans-serif; }
-      p { position: absolute; top: 502px; left: 64px; width: 470px; margin: 0; font: 500 19px/1.5 'Plex Mono', monospace; color: #4a4a46; }
-      img { position: absolute; left: 690px; top: 112px; width: 860px; border: 2px solid #121212; }
+        background: #0f1d14; font: 500 17px 'Plex Mono', monospace; letter-spacing: 0.08em; text-transform: uppercase; }
+      .band b { font-weight: 500; color: #b9d3a4; }
+      h1 { position: absolute; top: 108px; left: 60px; width: 600px; margin: 0; font: 800 124px/0.98 'Big Shoulders', sans-serif; }
+      p { position: absolute; top: 502px; left: 64px; width: 470px; margin: 0; font: 500 19px/1.5 'Plex Mono', monospace; color: #cdd8cb; }
+      img { position: absolute; left: 690px; top: 112px; width: 860px; border: 1px solid #0f1d14; }
     </style>
     <div class="band"><b>${config.name}</b><span>Fill-level sensors for facility waste bins</span></div>
     <h1>Empty the full bins first.</h1>

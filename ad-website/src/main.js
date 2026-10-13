@@ -1,20 +1,6 @@
-import './fonts.js'
-import './style.css'
+// The styles and typefaces load from index.html, before the page is drawn.
+import { rowsIn } from './motion.js'
 import { BOARD_ROWS, matrixHtml, needsEmptying, order, rowHtml, rowsHtml } from './board.js'
-
-/* ---------------------------------------------------- explanations -------
-   Figures that move when seen ([data-play]): `played` once, `playing` while
-   on screen. */
-const player = new IntersectionObserver(
-  (entries) => {
-    for (const entry of entries) {
-      entry.target.classList.toggle('playing', entry.isIntersecting)
-      if (entry.isIntersecting) entry.target.classList.add('played')
-    }
-  },
-  { threshold: 0.3 },
-)
-document.querySelectorAll('[data-play]').forEach((el) => player.observe(el))
 
 /* ------------------------------------------------------- hero tag -------
    The reading drawn on the hero photo points at the bin in it. The photo is
@@ -36,14 +22,24 @@ function placeHeroTag() {
   const scale = Math.max(width / iw, height / ih)
   const shownW = iw * scale
   const shownH = ih * scale
-  heroTag.style.left = `${(width - shownW) * PHOTO_POSITION.x + BIN_AT.x * shownW}px`
-  heroTag.style.top = `${(height - shownH) * PHOTO_POSITION.y + BIN_AT.y * shownH}px`
+  const x = (width - shownW) * PHOTO_POSITION.x + BIN_AT.x * shownW
+  const y = (height - shownH) * PHOTO_POSITION.y + BIN_AT.y * shownH
+  heroTag.style.left = `${x}px`
+  heroTag.style.top = `${y}px`
   // In a short window the bin can end up behind the buttons or the board:
   // then there's nothing to point at, and the tag stays out of the way.
-  const tag = heroTag.getBoundingClientRect()
+  // Measured from the layout, not the screen, so the hero's entrance (which
+  // moves the board) doesn't count. The tag sits 8px left of the point and
+  // centred on it (.hero-tag in style.css).
+  const tag = { left: x - 8, top: y - heroTag.offsetHeight / 2, width: heroTag.offsetWidth, height: heroTag.offsetHeight }
   const clash = ['.hero-copy', '.board'].some((selector) => {
-    const box = heroCard.querySelector(selector).getBoundingClientRect()
-    return tag.left < box.right + 12 && tag.right > box.left - 12 && tag.top < box.bottom + 12 && tag.bottom > box.top - 12
+    const box = heroCard.querySelector(selector)
+    return (
+      tag.left < box.offsetLeft + box.offsetWidth + 12 &&
+      tag.left + tag.width > box.offsetLeft - 12 &&
+      tag.top < box.offsetTop + box.offsetHeight + 12 &&
+      tag.top + tag.height > box.offsetTop - 12
+    )
   })
   heroTag.style.visibility = clash ? 'hidden' : ''
 }
@@ -107,6 +103,7 @@ function joinSimulation() {
       fills.clear()
       for (const b of top) fills.set(b.id, Math.round(b.fillPercentage))
       rows.innerHTML = rowsHtml(top, Date.now())
+      rowsIn(rows.children)
       state.textContent = 'Live · simulated'
     } else if (data?.type === 'bin' && fills.has(data.bin.id)) {
       const row = rows.querySelector(`[data-id="${CSS.escape(data.bin.id)}"]`)

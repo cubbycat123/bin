@@ -19,15 +19,28 @@
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
 
-  <!-- Before first paint: the calendar bars only start empty (to fill in when
-       seen) when the script that fills them is running. -->
-  <script>document.documentElement.classList.add('js')</script>
+  <!-- The styles load here, so the page is never drawn without them; the
+       headline's typeface is fetched straight away rather than once the
+       styles ask for it. -->
+  <link rel="preload" href="/node_modules/@fontsource-variable/host-grotesk/files/host-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/src/style.css" />
+
+  <!-- Before first paint: with the script on its way, what it animates starts
+       hidden (style.css). If it hasn't started within four seconds (a failed
+       download), everything shows as it is. -->
+  <script>
+    document.documentElement.classList.add('js')
+    setTimeout(function () {
+      var html = document.documentElement
+      if (!html.classList.contains('motion')) html.classList.add('no-motion')
+    }, 4000)
+  </script>
   <script type="module" src="/src/main.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
-  <header class="nav wrap">
+  <header class="nav wrap" data-intro>
     <a class="logo" href="#top" aria-label="%SITE_NAME% home">
       <span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 5h17" stroke="currentColor" stroke-width="2.2"/><path d="M5.5 7.6h13l-1.25 12.2a1.6 1.6 0 0 1-1.6 1.45H8.35a1.6 1.6 0 0 1-1.6-1.45Z" fill="currentColor"/><path d="M7.8 12h8.4" stroke="#9fd38a" stroke-width="2.4"/></svg></span>
       %SITE_NAME%
@@ -50,25 +63,27 @@
          the bin in it, and the demo fleet's live board on the right. -->
     <section class="hero wrap" id="top">
       <div class="hero-card">
-        <img class="hero-photo" src="/src/assets/photos/park-path-1600.webp"
-          srcset="/src/assets/photos/park-path-1600.webp 1600w, /src/assets/photos/park-path-2400.webp 2400w"
-          sizes="(min-width: 1360px) 1320px, 100vw" width="1600" height="1067" fetchpriority="high"
-          alt="" />
+        <div class="hero-media" data-intro>
+          <img class="hero-photo" src="/src/assets/photos/park-path-1600.webp"
+            srcset="/src/assets/photos/park-path-1600.webp 1600w, /src/assets/photos/park-path-2400.webp 2400w"
+            sizes="(min-width: 1360px) 1320px, 100vw" width="1600" height="1067" fetchpriority="high"
+            alt="" />
+        </div>
         <div class="hero-copy">
-          <p class="chip chip-glass">Free 30-day pilots for Canadian facilities</p>
-          <h1>Empty the bins that are actually full.</h1>
-          <p class="hero-lead">
+          <p class="chip chip-glass" data-intro>Free 30-day pilots for Canadian facilities</p>
+          <h1 data-intro>Empty the bins that are actually full.</h1>
+          <p class="hero-lead" data-intro>
             A sensor under each bin's lid reports how full it is, every 30 minutes. Your crew
             gets one list, fullest first, instead of a fixed round past every bin.
           </p>
-          <div class="hero-actions">
+          <div class="hero-actions" data-intro>
             <a class="pill pill-light" href="#pilot">Request a free pilot <span class="pill-icon" aria-hidden="true">↗</span></a>
             <a class="pill pill-glass" href="#demo">Try the live demo</a>
           </div>
         </div>
 
         <!-- Illustration: what a sensor would report for the bin in the photo. -->
-        <div class="hero-tag" aria-hidden="true">
+        <div class="hero-tag" aria-hidden="true" data-intro>
           <span class="hero-tag-ring"></span>
           <span class="hero-tag-line"></span>
           <span class="hero-tag-card">
@@ -78,7 +93,7 @@
           </span>
         </div>
 
-        <figure class="board" data-board>
+        <figure class="board" data-board data-intro>
           <figcaption class="board-head">
             <span class="board-title">Collection board</span>
             <span class="chip chip-soft" data-board-state>Simulated</span>
@@ -98,26 +113,26 @@
     <!-- The numbers that run the product. -->
     <section class="facts wrap" aria-labelledby="facts-title">
       <div class="facts-head">
-        <h2 id="facts-title">Made for the crews who empty the bins.</h2>
-        <p>Campuses, malls, venues and hospitals. Fits the bins you already have: no new bins, no wiring.</p>
+        <h2 id="facts-title" data-split>Made for the crews who empty the bins.</h2>
+        <p data-reveal>Campuses, malls, venues and hospitals. Fits the bins you already have: no new bins, no wiring.</p>
       </div>
       <dl class="facts-list">
-        <div><dt>Between readings</dt><dd>30 min</dd></div>
-        <div><dt>On the crew's list at</dt><dd>50%</dd></div>
-        <div><dt>Quiet sensor flagged</dt><dd>6 h</dd></div>
+        <div data-reveal><dt>Between readings</dt><dd>30 min</dd></div>
+        <div data-reveal><dt>On the crew's list at</dt><dd>50%</dd></div>
+        <div data-reveal><dt>Quiet sensor flagged</dt><dd>6 h</dd></div>
       </dl>
     </section>
 
     <!-- How it works: a label, one statement, three tall cards. -->
     <section class="how wrap" id="how" aria-labelledby="how-title">
-      <p class="label">How it works</p>
+      <p class="label" data-reveal>How it works</p>
       <h2 class="statement" id="how-title">
         A sensor under the lid measures how full each bin is.
         <span>Every 30 minutes the reading lands on one list your crew works from, fullest first.</span>
       </h2>
 
       <div class="tiles">
-        <article class="tile tile-dark">
+        <article class="tile tile-dark" data-reveal>
           <div class="tile-text">
             <span class="tile-n">01</span>
             <h3>It goes in the bins you have</h3>
@@ -129,7 +144,7 @@
           </figure>
         </article>
 
-        <article class="tile tile-photo-full">
+        <article class="tile tile-photo-full" data-reveal>
           <img src="/src/assets/photos/bin-field-1200.webp" srcset="/src/assets/photos/bin-field-1200.webp 1200w, /src/assets/photos/bin-field-1800.webp 1800w" sizes="(min-width: 1000px) 420px, 90vw" width="1200" height="801" loading="lazy" alt="A green litter bin on a post at the edge of an open field." />
           <div class="tile-over">
             <span class="tile-n">02</span>
@@ -138,7 +153,7 @@
           </div>
         </article>
 
-        <article class="tile tile-dark tile-matrix" data-matrix>
+        <article class="tile tile-dark tile-matrix" data-matrix data-reveal>
           <div class="tile-text">
             <span class="tile-n">03</span>
             <h3>Your crew empties what's full</h3>
@@ -154,8 +169,8 @@
     <section class="problem wrap" id="problem" aria-labelledby="problem-title">
       <div class="split-head">
         <div>
-          <p class="label">The problem</p>
-          <h2 id="problem-title">A fixed round doesn't know how full a bin is.</h2>
+          <p class="label" data-reveal>The problem</p>
+          <h2 id="problem-title" data-split>A fixed round doesn't know how full a bin is.</h2>
         </div>
         <p>
           Most crews empty every bin on the same days, full or not. That's labour spent on bins
@@ -168,8 +183,8 @@
         <figcaption class="chip chip-glass">A fixed round passes every bin, full or not.</figcaption>
       </figure>
 
-      <figure class="calendars" data-play aria-labelledby="calendars-caption">
-        <div class="cal-card">
+      <figure class="calendars" aria-labelledby="calendars-caption">
+        <div class="cal-card" data-reveal>
           <h3>Fixed round <small>Mon, Wed, Fri</small></h3>
           <ol class="cal-head" aria-hidden="true"><li>M</li><li>T</li><li>W</li><li>T</li><li>F</li><li>S</li><li>S</li></ol>
           <ol class="cal" aria-label="Fixed round, day by day"><!-- build:calendar-fixed --></ol>
@@ -179,7 +194,7 @@
             <div><dt>Days it overflowed</dt><dd>%FIXED_OVER%</dd></div>
           </dl>
         </div>
-        <div class="cal-card cal-card--good">
+        <div class="cal-card cal-card--good" data-reveal>
           <h3>Going by the readings <small>When it's on the list</small></h3>
           <ol class="cal-head" aria-hidden="true"><li>M</li><li>T</li><li>W</li><li>T</li><li>F</li><li>S</li><li>S</li></ol>
           <ol class="cal" aria-label="Going by the readings, day by day"><!-- build:calendar-sensor --></ol>
@@ -203,8 +218,8 @@
       <div class="showcase">
         <div class="showcase-head">
           <div>
-            <p class="label label-light">Live demo</p>
-            <h2 id="demo-title">The real dashboard and crew app, on simulated bins.</h2>
+            <p class="label label-light" data-reveal>Live demo</p>
+            <h2 id="demo-title" data-split>The real dashboard and crew app, on simulated bins.</h2>
           </div>
           <p>
             It runs in your browser: no sign-up, and nothing you do is saved or sent anywhere.
@@ -228,7 +243,7 @@
           </figure>
         </div>
 
-        <div class="showcase-foot">
+        <div class="showcase-foot" data-reveal>
           <a class="pill pill-light" href="/demo/" target="_blank" rel="noopener">
             Open the full demo <span class="pill-icon" aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span>
           </a>
@@ -241,10 +256,10 @@
     <section class="features wrap" id="features" aria-labelledby="features-title">
       <div class="split-head">
         <div>
-          <p class="label">What you get</p>
-          <h2 id="features-title">Everything the crew and the supervisor need.</h2>
+          <p class="label" data-reveal>What you get</p>
+          <h2 id="features-title" data-split>Everything the crew and the supervisor need.</h2>
         </div>
-        <p>One dashboard for the office, one list for the phones in the field, and nothing to install on either.</p>
+        <p data-reveal>One dashboard for the office, one list for the phones in the field, and nothing to install on either.</p>
       </div>
 
       <div class="feature-grid">
@@ -274,7 +289,7 @@
         </article>
       </div>
 
-      <div class="included">
+      <div class="included" data-reveal>
         <h3>Also included</h3>
         <ul>
           <li><b>Separate crew login.</b> Crews see the list and mark bins emptied. Only supervisors change the setup.</li>
@@ -291,21 +306,21 @@
     <section class="pricing wrap" id="pricing" aria-labelledby="pricing-title">
       <div class="split-head">
         <div>
-          <p class="label">Pricing</p>
-          <h2 id="pricing-title">Per sensor. Nothing else.</h2>
+          <p class="label" data-reveal>Pricing</p>
+          <h2 id="pricing-title" data-split>Per sensor. Nothing else.</h2>
         </div>
-        <p>Two prices, both per sensor, so the cost grows with the bins you actually monitor. Pilots are free for the first 30 days.</p>
+        <p data-reveal>Two prices, both per sensor, so the cost grows with the bins you actually monitor. Pilots are free for the first 30 days.</p>
       </div>
       <div class="price-grid">
-        <div class="price-card">
+        <div class="price-card" data-reveal>
           <p class="price-label">Per sensor, once</p>
-          <p class="price-n">$100</p>
+          <p class="price-n" data-split>$100</p>
         </div>
-        <div class="price-card">
+        <div class="price-card" data-reveal>
           <p class="price-label">Per sensor, per month</p>
-          <p class="price-n">$10</p>
+          <p class="price-n" data-split>$10</p>
         </div>
-        <form class="calc" data-calc aria-labelledby="calc-title">
+        <form class="calc" data-calc data-reveal aria-labelledby="calc-title">
           <p class="calc-title" id="calc-title">Estimate</p>
           <label class="calc-qty" for="calc-bins">
             <span>Bins</span>
@@ -324,10 +339,10 @@
 
     <!-- Who's behind it. -->
     <section class="about wrap" id="about" aria-labelledby="about-title">
-      <div class="about-card">
+      <div class="about-card" data-reveal>
         <div>
           <p class="label">Who's behind it</p>
-          <h2 id="about-title">Two students, one working prototype, no customers yet.</h2>
+          <h2 id="about-title" data-split>Two students, one working prototype, no customers yet.</h2>
         </div>
         <div class="about-text">
           <p>
@@ -346,43 +361,43 @@
     <!-- Questions. -->
     <section class="faq wrap" id="faq" aria-labelledby="faq-title">
       <div>
-        <p class="label">Questions</p>
-        <h2 id="faq-title">Straight answers.</h2>
+        <p class="label" data-reveal>Questions</p>
+        <h2 id="faq-title" data-split>Straight answers.</h2>
       </div>
       <div class="faq-list">
-        <details>
+        <details data-reveal>
           <summary>Do the bins need Wi-Fi or power?</summary>
-          <p>No. The sensor runs on its own battery and talks over LoRaWAN, a long-range radio network built for low-power sensors. It does need LoRaWAN coverage: a gateway on your site, or a public network such as The Things Network where it reaches you. Ask us about coverage at your site.</p>
+          <div class="faq-a"><p>No. The sensor runs on its own battery and talks over LoRaWAN, a long-range radio network built for low-power sensors. It does need LoRaWAN coverage: a gateway on your site, or a public network such as The Things Network where it reaches you. Ask us about coverage at your site.</p></div>
         </details>
-        <details>
+        <details data-reveal>
           <summary>How often does a bin report?</summary>
-          <p>Every 30 minutes. If a sensor goes quiet for 6 hours, the dashboard flags it as offline, so a dead sensor never passes for an empty bin.</p>
+          <div class="faq-a"><p>Every 30 minutes. If a sensor goes quiet for 6 hours, the dashboard flags it as offline, so a dead sensor never passes for an empty bin.</p></div>
         </details>
-        <details>
+        <details data-reveal>
           <summary>What does my crew need?</summary>
-          <p>A phone with a web browser. The worklist is a web page, so there's no app to install. Crews sign in with their own password, which can see the list and mark bins emptied, and can't change anything else.</p>
+          <div class="faq-a"><p>A phone with a web browser. The worklist is a web page, so there's no app to install. Crews sign in with their own password, which can see the list and mark bins emptied, and can't change anything else.</p></div>
         </details>
-        <details>
+        <details data-reveal>
           <summary>When does a bin go on the crew's list?</summary>
-          <p>At 50% full, so there's time to get to it. It's marked full above 85%. Bins whose sensors are offline are listed separately, so nobody is sent out on a reading that may be hours old.</p>
+          <div class="faq-a"><p>At 50% full, so there's time to get to it. It's marked full above 85%. Bins whose sensors are offline are listed separately, so nobody is sent out on a reading that may be hours old.</p></div>
         </details>
-        <details>
+        <details data-reveal>
           <summary>Can we get our data out?</summary>
-          <p>Yes. Every bin's readings, and every time it was marked emptied, export to a CSV file you can open in Excel or Google Sheets.</p>
+          <div class="faq-a"><p>Yes. Every bin's readings, and every time it was marked emptied, export to a CSV file you can open in Excel or Google Sheets.</p></div>
         </details>
-        <details>
+        <details data-reveal>
           <summary>How does a pilot work?</summary>
-          <p>Tell us about your site below and we'll get sensors to you. The first 30 days are free.</p>
+          <div class="faq-a"><p>Tell us about your site below and we'll get sensors to you. The first 30 days are free.</p></div>
         </details>
       </div>
     </section>
 
     <!-- Pilot request: a dark card with the form in it. -->
     <section class="wrap" id="pilot" aria-labelledby="pilot-title">
-      <div class="pilot">
+      <div class="pilot" data-reveal>
         <div class="pilot-copy">
           <p class="label label-light">Get started</p>
-          <h2 id="pilot-title">Try it free for 30 days.</h2>
+          <h2 id="pilot-title" data-split>Try it free for 30 days.</h2>
           <p>For Canadian universities, malls, venues and hospitals. Tell us a little about your site and we'll be in touch.</p>
           <ol class="pilot-steps">
             <li><b>01</b><span>You send this request. It opens in your own email app, so you see exactly what's sent.</span></li>

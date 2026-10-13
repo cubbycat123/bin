@@ -63,6 +63,7 @@ check('robots.txt and sitemap.xml point at the domain',
   readFileSync(path.join(out, 'robots.txt'), 'utf8').includes(`${SITE_URL}/sitemap.xml`) &&
   readFileSync(path.join(out, 'sitemap.xml'), 'utf8').includes(`<loc>${SITE_URL}/</loc>`))
 check('demo and link-preview image shipped', existsSync(path.join(out, 'demo', 'index.html')) && existsSync(path.join(out, 'og.jpg')))
+check('the headline typeface is preloaded', /<link rel="preload" href="\/assets\/host-grotesk-latin-wght-normal-[\w-]+\.woff2" as="font"/.test(html))
 
 const site = await serveStatic(out)
 const browser = await launchBrowser()
@@ -108,6 +109,9 @@ try {
     /live/i.test(await desktop.locator('[data-board-state]').textContent()) &&
     (await desktop.locator('[data-board-rows] tr').count()) === 8 &&
     (await desktop.locator('[data-board-rows] tr .b-name').first().textContent()).startsWith('Food court east'))
+  // The entrance moves the photo's frame; the photo itself stays mirrored.
+  check('the hero photo is mirrored, not turned over',
+    (await desktop.locator('.hero-photo').evaluate((el) => getComputedStyle(el).transform)) === 'matrix(-1, 0, 0, 1, 0, 0)')
 
   // The demo frames load as the section comes near, not before.
   check('demo not loaded before it is needed', (await desktop.locator('.frame iframe').count()) === 0)
@@ -166,7 +170,22 @@ try {
   // The calendar bars start flat and rise once seen: all of them, by now.
   const flat = await desktop.evaluate(() => [...document.querySelectorAll('.cal-bar')].filter((el) => el.getBoundingClientRect().height < 1).length)
   check('the calendars have drawn after scrolling through', flat === 0, `${flat} bars still flat`)
+  // Everything the motion brings in has arrived, headings back to plain text.
+  const arrived = await desktop.evaluate(() => ({
+    hidden: [...document.querySelectorAll('[data-intro], [data-split], [data-reveal]')].filter((el) => getComputedStyle(el).opacity !== '1').length,
+    split: document.querySelectorAll('.split-line').length,
+  }))
+  check('everything animated in has arrived after scrolling through', arrived.hidden === 0 && arrived.split === 0, JSON.stringify(arrived))
   await desktop.screenshot({ path: path.join(shots, 'desktop-full.png'), fullPage: true })
+
+  // A question opens and closes (animated), ending as the browser would leave it.
+  const question = desktop.locator('.faq details').first()
+  await question.locator('summary').click()
+  await desktop.waitForTimeout(700)
+  const opened = await question.evaluate((d) => d.open && d.querySelector('.faq-a').offsetHeight > 40 && !d.querySelector('.faq-a').getAttribute('style'))
+  await question.locator('summary').click()
+  await desktop.waitForTimeout(600)
+  check('a question opens and closes', opened && !(await question.evaluate((d) => d.open)))
 
   // --- phone
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
@@ -223,11 +242,18 @@ try {
   const res = await fetch(`${site.url}/no-such-page`)
   check('unknown address gets the 404 page', res.status === 404 && /This bin is/.test(await res.text()))
 
-  // --- reduced motion and no JavaScript still show everything
+  // --- reduced motion, no JavaScript, or a script that never arrives: everything still shows
+  const allShown = () => [...document.querySelectorAll('[data-intro], [data-split], [data-reveal]')].every((el) => getComputedStyle(el).opacity === '1')
   const calm = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
   await calm.goto(`${site.url}/`)
   await calm.waitForTimeout(700)
-  check('reduced motion: hero shows at once', (await calm.evaluate(() => getComputedStyle(document.querySelector('h1')).opacity)) === '1')
+  check('reduced motion: everything shows at once', await calm.evaluate(allShown))
+  const stalled = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  await stalled.route(/\/assets\/main-[^/]*\.js$/, (route) => route.abort())
+  await stalled.goto(`${site.url}/`)
+  await stalled.waitForTimeout(4500)
+  check('if the script fails to load, the page shows after 4 seconds', await stalled.evaluate(allShown))
+  await stalled.close()
   const noJs = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 800 } })
   const plain = await noJs.newPage()
   await plain.goto(`${site.url}/`)

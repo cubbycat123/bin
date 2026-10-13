@@ -433,7 +433,9 @@ These use throwaway secrets and databases, never your `.env` or data.
   (credited in the footer and in `ad-website/src/assets/photos/CREDITS.md`);
   no tracking. The hero's board and the calendars are rendered at build time
   (from `src/demo/simulation.js` and `ad-website/build/calendar.js`), and the
-  board then joins the demo's simulation live.
+  board then joins the demo's simulation live. Motion with GSAP (ScrollTrigger,
+  SplitText) in `ad-website/src/motion.js`: off with reduced motion, and the
+  page shows in full without it.
 
 Business rules (status thresholds 50% / 85%, low-battery cutoff, offline
 timeout, brand name) live in `src/config.js`. Status derivation lives in

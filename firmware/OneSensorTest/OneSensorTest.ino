@@ -1,13 +1,13 @@
 #include <Wire.h>
-#include <VL53L1X.h>
+#include <VL53L0X.h>
 #include <Preferences.h>
 
-// Install "VL53L1X by Pololu" in Arduino IDE's Library Manager.
+// Install "VL53L0X by Pololu" in Arduino IDE's Library Manager.
 // Sensor VIN -> Heltec 3V3, GND -> GND, SDA -> pin 4, SCL -> pin 5.
 // Leave XSHUT and GPIO1 unconnected for this one-sensor sketch.
 // This uses USB Serial Monitor; it does not transmit by LoRa.
 
-VL53L1X sensor;
+VL53L0X sensor;
 Preferences settings;
 bool sensorReady = false;
 bool settingsReady = false;
@@ -15,9 +15,8 @@ float emptyCm = 0;
 float fullCm = 0;
 
 bool readDistance(float &cm) {
-  const uint16_t mm = sensor.read();
-  if (sensor.timeoutOccurred() ||
-      sensor.ranging_data.range_status != VL53L1X::RangeValid) {
+  const uint16_t mm = sensor.readRangeContinuousMillimeters();
+  if (sensor.timeoutOccurred() || mm == 0 || mm >= 8190) {
     return false;
   }
   cm = mm / 10.0f;
@@ -95,7 +94,7 @@ void handleCommand(char command) {
 void setup() {
   Serial.begin(115200);
   delay(1000);
-  Serial.println("BINSENSE ONE-SENSOR CALIBRATION v2");
+  Serial.println("BINSENSE ONE-SENSOR CALIBRATION v3 (VL53L0X)");
   Serial.println("If you see the old BinSense output, this sketch was not uploaded.");
 
   settingsReady = settings.begin("binsense", false);
@@ -110,11 +109,10 @@ void setup() {
   Wire.setClock(100000);
   sensor.setTimeout(500);
   if (!sensor.init()) {
-    Serial.println("Sensor not found. Unplug USB before checking the four wires.");
+    Serial.println("VL53L0X init failed. The sensor answered at 0x29 in the connection check; try RST once.");
     return;
   }
 
-  sensor.setDistanceMode(VL53L1X::Long);
   sensor.setMeasurementTimingBudget(100000);
   sensor.startContinuous(120);
   sensorReady = true;
@@ -137,9 +135,7 @@ void loop() {
 
   float cm;
   if (!readDistance(cm)) {
-    Serial.print("No valid distance (status ");
-    Serial.print((int)sensor.ranging_data.range_status);
-    Serial.println(")");
+    Serial.println("No valid distance (out of range or timeout)");
   } else {
     Serial.print("Distance: ");
     Serial.print(cm, 1);

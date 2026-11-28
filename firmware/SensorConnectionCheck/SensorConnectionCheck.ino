@@ -70,7 +70,7 @@ void checkPins(int sda, int scl) {
 void setup() {
   Serial.begin(115200);
   delay(1000);
-  Serial.println("BINSENSE SENSOR CONNECTION CHECK");
+  Serial.println("BINLET SENSOR CONNECTION CHECK");
 }
 
 void loop() {

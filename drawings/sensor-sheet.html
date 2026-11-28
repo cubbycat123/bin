@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Binlet fill-level sensor — BL-SM-01 rev A</title>
+<style>
+  @page { size: letter; margin: 14mm; }
+
+  :root {
+    /* The drawings, recoloured for paper: light fills, dark outlines. */
+    --sn-hi: #ffffff;
+    --sn-mid: #f3f4f1;
+    --sn-lo: #dcdeda;
+    /* A fill, not the line colour — the outlines are black via .sn-ink below.
+       Keeping this mid grey stops the shaded end face printing as a slab. */
+    --sn-deep: #a6a8a3;
+    --sn-rim: #b0b0b0;
+    --sn-plate-hi: #ffffff;
+    --sn-plate-lo: #eaebe7;
+    --sn-gasket: #d7ddd2;
+    --sn-probe-hi: #f4f4f2;
+    --sn-probe-mid: #dedede;
+    --sn-probe-lo: #c2c2be;
+    --sn-lens-hi: #ffffff;
+    --sn-lens-lo: #d4d4d0;
+    --sn-shadow: transparent;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; }
+  body {
+    font: 10pt/1.45 "Helvetica Neue", Arial, "Segoe UI", sans-serif;
+    color: #111;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .sheet { page-break-after: always; break-after: page; }
+  .sheet:last-child { page-break-after: auto; break-after: auto; }
+
+  /* title block */
+  .title { display: flex; align-items: flex-end; gap: 16px; border-bottom: 1.5px solid #111; padding-bottom: 7px; }
+  .title h1 { margin: 0; font-size: 16pt; font-weight: 700; letter-spacing: -0.01em; }
+  .title .sub { margin: 2px 0 0; font-size: 9pt; color: #555; }
+  .title dl { display: flex; gap: 14px; margin: 0 0 1px auto; font-size: 8.5pt; }
+  .title dl div { text-align: right; }
+  .title dt { color: #666; font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.06em; }
+  .title dd { margin: 0; font-weight: 600; }
+
+  h2 { margin: 14px 0 7px; font-size: 10.5pt; text-transform: uppercase; letter-spacing: 0.08em; color: #444; }
+  h2:first-of-type { margin-top: 12px; }
+
+  /* the three-quarter and the key sizes beside it */
+  .lead { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; align-items: start; margin-top: 10px; }
+  .lead figure { margin: 0; border: 0.8px solid #ccc; padding: 4px; }
+  .lead svg { display: block; width: 100%; height: auto; }
+  .lead figcaption { margin-top: 3px; font-size: 8pt; color: #555; }
+  .key { margin: 0; font-size: 9pt; }
+  .key div { display: flex; justify-content: space-between; gap: 10px; padding: 4.5px 0; border-bottom: 0.6px solid #ddd; }
+  .key dt { color: #555; }
+  .key dd { margin: 0; font-weight: 600; text-align: right; }
+
+  /* the six faces */
+  .views { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .view { margin: 0; border: 0.8px solid #ccc; padding: 4px 5px 5px; break-inside: avoid; }
+  .view svg { display: block; width: 100%; height: auto; }
+  .view figcaption { margin-top: 2px; font-size: 7.5pt; line-height: 1.35; }
+  .view b { display: block; font-size: 8.5pt; text-transform: uppercase; letter-spacing: 0.06em; }
+  .view span { display: block; }
+  .view .dim { color: #666; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+  th, td { text-align: left; padding: 5px 8px 5px 0; border-bottom: 0.6px solid #ddd; vertical-align: top; }
+  th { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.06em; color: #666; font-weight: 600; }
+  td.n, th.n { text-align: right; padding-right: 0; white-space: nowrap; }
+  tr.total td { font-weight: 700; border-top: 1.2px solid #111; border-bottom: 0; }
+  .spec th { width: 92px; color: #111; text-transform: none; letter-spacing: 0; font-size: 9pt; font-weight: 600; padding-right: 12px; }
+
+  .note { margin: 10px 0 0; font-size: 8.5pt; line-height: 1.5; color: #444; }
+  .note b { color: #111; }
+  .foot { margin-top: 14px; padding-top: 6px; border-top: 0.6px solid #ccc; font-size: 7.5pt; color: #666; display: flex; justify-content: space-between; gap: 12px; }
+
+  .sn-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .sn-ink { fill: none; stroke: #111; stroke-width: 0.9; stroke-linejoin: round; stroke-linecap: round; }
+  .sn-ink-soft { fill: none; stroke: #111; stroke-width: 0.6; opacity: 0.55; stroke-linecap: round; }
+  .sn-rim { fill: none; stroke: #b4b4b4; stroke-width: 0.6; stroke-linecap: round; }
+  .sn-etch { font-family: "Courier New", monospace; font-size: 6.4px; fill: #333; }
+  .sn-etch-dim { font-size: 5.6px; opacity: 0.8; }
+</style>
+</head>
+<body>
+
+<section class="sheet">
+  <header class="title">
+    <div>
+      <h1>Binlet fill-level sensor</h1>
+      <p class="sub">The unit that mounts under a bin lid and reports how full the bin is.</p>
+    </div>
+    <dl>
+      <div><dt>Part</dt><dd>BL-SM-01</dd></div>
+      <div><dt>Rev</dt><dd>A</dd></div>
+      <div><dt>Date</dt><dd>2026-11-28</dd></div>
+      <div><dt>Units</dt><dd>mm</dd></div>
+    </dl>
+  </header>
+
+  <div class="lead">
+    <figure>
+      <svg class="sn-defs" aria-hidden="true" focusable="false"><defs>
+  <linearGradient id="sn-lit" x1="0" y1="0" x2=".3" y2="1">
+    <stop offset="0" stop-color="var(--sn-hi)"/><stop offset="1" stop-color="var(--sn-mid)"/></linearGradient>
+  <linearGradient id="sn-mid-g" x1="0" y1="0" x2=".2" y2="1">
+    <stop offset="0" stop-color="var(--sn-mid)"/><stop offset="1" stop-color="var(--sn-lo)"/></linearGradient>
+  <linearGradient id="sn-dark" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="var(--sn-lo)"/><stop offset="1" stop-color="var(--sn-deep)"/></linearGradient>
+  <linearGradient id="sn-face" x1="0" y1="0" x2=".15" y2="1">
+    <stop offset="0" stop-color="var(--sn-hi)"/><stop offset=".42" stop-color="var(--sn-mid)"/>
+    <stop offset="1" stop-color="var(--sn-lo)"/></linearGradient>
+  <linearGradient id="sn-plate" x1="0" y1="0" x2=".25" y2="1">
+    <stop offset="0" stop-color="var(--sn-plate-hi)"/><stop offset="1" stop-color="var(--sn-plate-lo)"/></linearGradient>
+  <linearGradient id="sn-cyl" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="var(--sn-probe-lo)"/><stop offset=".28" stop-color="var(--sn-probe-hi)"/>
+    <stop offset=".58" stop-color="var(--sn-probe-mid)"/><stop offset="1" stop-color="var(--sn-probe-lo)"/></linearGradient>
+  <radialGradient id="sn-lens" cx=".36" cy=".3" r=".82">
+    <stop offset="0" stop-color="var(--sn-lens-hi)"/><stop offset="1" stop-color="var(--sn-lens-lo)"/></radialGradient>
+  <pattern id="sn-streak" width="7" height="7" patternTransform="rotate(38)" patternUnits="userSpaceOnUse">
+    <rect width="2.2" height="7" fill="#ffffff" opacity=".07"/></pattern>
+  <filter id="sn-rough" x="-12%" y="-12%" width="124%" height="124%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="7" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="1.5" xChannelSelector="R" yChannelSelector="G"/></filter>
+  <filter id="sn-rough-2" x="-12%" y="-12%" width="124%" height="124%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="3" seed="23" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="1.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+  <filter id="sn-soft" x="-50%" y="-50%" width="200%" height="200%">
+    <feGaussianBlur stdDeviation="2.6"/></filter>
+  <filter id="sn-grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 .18  0 0 0 0 .2  0 0 0 0 .17  0 0 0 .07 0"/></filter>
+</defs></svg><svg class="sn-hero" viewBox="0 0 200 172" role="img" aria-label="The Binlet sensor module seen from below at an angle: a shallow green box with four bolt flanges, a round grey ultrasonic probe standing proud of its underside, and a whip antenna leaving one end."><g><ellipse cx="104.00" cy="160.00" rx="70.00" ry="7.00" fill="var(--sn-shadow)" filter="url(#sn-soft)"/><polygon points="99.05,99.50 112.91,91.50 112.91,89.00 99.05,97.00" fill="var(--sn-plate-lo)"/><path class="sn-ink" d="M99.05 99.50 L112.91 91.50 L112.91 89.00 L99.05 97.00 Z"/><polygon points="120.70,96.00 112.91,91.50 112.91,89.00 120.70,93.50" fill="var(--sn-plate-lo)"/><path class="sn-ink" d="M120.70 96.00 L112.91 91.50 L112.91 89.00 L120.70 93.50 Z"/><polygon points="106.85,104.00 120.70,96.00 112.91,91.50 99.05,99.50" fill="url(#sn-plate)"/><path class="sn-ink" d="M106.85 104.00 L120.70 96.00 L112.91 91.50 L99.05 99.50 Z"/><polygon points="151.88,69.00 165.73,61.00 165.73,58.50 151.88,66.50" fill="var(--sn-plate-lo)"/><path class="sn-ink" d="M151.88 69.00 L165.73 61.00 L165.73 58.50 L151.88 66.50 Z"/><polygon points="173.53,65.50 165.73,61.00 165.73,58.50 173.53,63.00" fill="var(--sn-plate-lo)"/><path class="sn-ink" d="M173.53 65.50 L165.73 61.00 L165.73 58.50 L173.53 63.00 Z"/><polygon points="159.67,73.50 173.53,65.50 165.73,61.00 151.88,69.00" fill="url(#sn-plate)"/><path class="sn-ink" d="M159.67 73.50 L173.53 65.50 L165.73 61.00 L151.88 69.00 Z"/><polygon points="21.98,116.50 126.76,56.00 126.76,14.00 21.98,74.50" fill="url(#sn-lit)"/><path class="sn-ink" d="M21.98 116.50 L126.76 56.00 L126.76 14.00 L21.98 74.50 Z"/><polygon points="184.79,89.50 126.76,56.00 126.76,14.00 184.79,47.50" fill="url(#sn-dark)"/><path class="sn-ink" d="M184.79 89.50 L126.76 56.00 L126.76 14.00 L184.79 47.50 Z"/><polygon points="80.00,150.00 184.79,89.50 126.76,56.00 21.98,116.50" fill="url(#sn-face)"/><path class="sn-ink" d="M80.00 150.00 L184.79 89.50 L126.76 56.00 L21.98 116.50 Z"/><polygon points="80.00,150.00 184.79,89.50 126.76,56.00 21.98,116.50" fill="url(#sn-streak)"/><polygon points="80.00,145.00 176.13,89.50 126.76,61.00 30.64,116.50" fill="var(--sn-deep)" opacity=".2"/><path class="sn-ink-soft" d="M80.00 145.00 L176.13 89.50 L126.76 61.00 L30.64 116.50 Z"/><polygon points="33.24,61.50 47.09,53.50 47.09,51.00 33.24,59.00" fill="url(#sn-plate)"/><path class="sn-ink" d="M33.24 61.50 L47.09 53.50 L47.09 51.00 L33.24 59.00 Z"/><polygon points="54.89,58.00 47.09,53.50 47.09,51.00 54.89,55.50" fill="var(--sn-plate-lo)"/><path class="sn-ink" d="M54.89 58.00 L47.09 53.50 L47.09 51.00 L54.89 55.50 Z"/><polygon points="41.03,66.00 54.89,58.00 47.09,53.50 33.24,61.50" fill="url(#sn-plate)"/><path class="sn-ink" d="M41.03 66.00 L54.89 58.00 L47.09 53.50 L33.24 61.50 Z"/><polygon points="86.06,31.00 99.92,23.00 99.92,20.50 86.06,28.50" fill="url(#sn-plate)"/><path class="sn-ink" d="M86.06 31.00 L99.92 23.00 L99.92 20.50 L86.06 28.50 Z"/><polygon points="107.71,27.50 99.92,23.00 99.92,20.50 107.71,25.00" fill="var(--sn-plate-lo)"/><path class="sn-ink" d="M107.71 27.50 L99.92 23.00 L99.92 20.50 L107.71 25.00 Z"/><polygon points="93.86,35.50 107.71,27.50 99.92,23.00 86.06,31.00" fill="url(#sn-plate)"/><path class="sn-ink" d="M93.86 35.50 L107.71 27.50 L99.92 23.00 L86.06 31.00 Z"/><ellipse cx="80.00" cy="141.00" rx="2.90" ry="1.70" fill="var(--sn-deep)" opacity=".5"/><ellipse cx="79.60" cy="140.50" rx="2.10" ry="1.20" fill="url(#sn-plate)"/><ellipse cx="169.20" cy="89.50" rx="2.90" ry="1.70" fill="var(--sn-deep)" opacity=".5"/><ellipse cx="168.80" cy="89.00" rx="2.10" ry="1.20" fill="url(#sn-plate)"/><ellipse cx="37.57" cy="116.50" rx="2.90" ry="1.70" fill="var(--sn-deep)" opacity=".5"/><ellipse cx="37.17" cy="116.00" rx="2.10" ry="1.20" fill="url(#sn-plate)"/><ellipse cx="126.76" cy="65.00" rx="2.90" ry="1.70" fill="var(--sn-deep)" opacity=".5"/><ellipse cx="126.36" cy="64.50" rx="2.10" ry="1.20" fill="url(#sn-plate)"/><ellipse cx="85.63" cy="115.25" rx="18.98" ry="10.96" fill="var(--sn-gasket)"/><ellipse cx="85.63" cy="115.25" rx="18.98" ry="10.96" class="sn-ink"/><path d="M68.48 113.25 L68.48 137.25 A17.15 9.90 0 0 0 102.77 137.25 L102.77 113.25 Z" fill="url(#sn-cyl)"/><path class="sn-ink" d="M68.48 113.25 L68.48 137.25 A17.15 9.90 0 0 0 102.77 137.25 L102.77 113.25"/><ellipse cx="85.63" cy="137.25" rx="17.15" ry="9.90" fill="url(#sn-lens)"/><ellipse cx="85.63" cy="137.25" rx="17.15" ry="9.90" class="sn-ink"/><ellipse cx="85.63" cy="137.25" rx="10.29" ry="5.94" fill="var(--sn-lens-lo)" opacity=".45"/><ellipse cx="80.49" cy="134.28" rx="3.43" ry="1.98" fill="#ffffff" opacity=".4"/><path d="M155.78 46.75 L161.84 43.25" stroke="var(--sn-probe-mid)" stroke-width="4" stroke-linecap="round" fill="none"/><path class="sn-ink" d="M161.84 43.25 q 16 -3 20 -24" stroke-width="1.4"/><path class="sn-rim" d="M21.98 74.50 L126.76 14.00 L184.79 47.50" stroke-width="1"/></g></svg>
+      <figcaption>Three-quarter from below — the face that looks into the bin.</figcaption>
+    </figure>
+    <dl class="key">
+      <div><dt>Shell</dt><dd>121 × 67 × 42 mm</dd></div>
+      <div><dt>Over the flanges</dt><dd>139 × 85 mm</dd></div>
+      <div><dt>Bolt centres</dt><dd>61 × 76 mm</dd></div>
+      <div><dt>Bolt holes</dt><dd>4 × Ø4.5 mm</dd></div>
+      <div><dt>Probe</dt><dd>Ø28 mm, 24 mm proud</dd></div>
+      <div><dt>Probe axis</dt><dd>40 mm from the left end</dd></div>
+      <div><dt>Gland</dt><dd>Ø11 mm, right end</dd></div>
+      <div><dt>Clearance needed</dt><dd>66 mm below the lid</dd></div>
+    </dl>
+  </div>
+
+  <h2>The six faces</h2>
+  <div class="views">
+<figure class="view">
+        <svg viewBox="0 0 160 104" role="img" aria-label="Front view"><g><ellipse cx="80.00" cy="90.00" rx="54.00" ry="4.50" fill="var(--sn-shadow)" filter="url(#sn-soft)"/><rect x="10.5" y="16" width="9" height="4.5" rx="1" fill="url(#sn-plate)"/><rect x="140.5" y="16" width="9" height="4.5" rx="1" fill="url(#sn-plate)"/><rect x="19.5" y="16" width="121" height="42" rx="2.6" fill="url(#sn-face)"/><rect x="19.5" y="16" width="121" height="42" rx="2.6" fill="url(#sn-streak)"/><rect x="19.5" y="45" width="121" height="13" rx="0" fill="var(--sn-deep)" opacity=".16"/><line x1="19.5" y1="45" x2="140.5" y2="45" class="sn-ink-soft"/><path class="sn-rim" d="M22.5 17.6 h115"/><rect x="19.5" y="16" width="121" height="42" rx="2.6" fill="none" class="sn-ink"/><rect x="140.5" y="28" width="7" height="11" rx="1.6" fill="url(#sn-cyl)"/><rect x="140.5" y="28" width="7" height="11" rx="1.6" fill="none" class="sn-ink"/><rect x="44" y="56.5" width="31" height="3.4" rx="1.2" fill="var(--sn-gasket)"/><rect x="44" y="56.5" width="31" height="3.4" rx="1.2" fill="none" class="sn-ink"/><rect x="45.5" y="59.2" width="28" height="24" rx="2.4" fill="url(#sn-cyl)"/><rect x="45.5" y="59.2" width="28" height="24" rx="2.4" fill="url(#sn-streak)"/><rect x="47.1" y="76.2" width="24.8" height="5.4" rx="1.8" fill="url(#sn-lens)"/><rect x="45.5" y="59.2" width="28" height="24" rx="2.4" fill="none" class="sn-ink"/><path class="sn-rim" d="M49.5 62.2 v14"/></g></svg>
+        <figcaption><b>Front</b><span>121 × 42 mm</span><span class="dim">139 mm over the flanges</span></figcaption>
+      </figure>
+<figure class="view">
+        <svg viewBox="0 0 160 104" role="img" aria-label="Back view"><g><ellipse cx="80.00" cy="90.00" rx="54.00" ry="4.50" fill="var(--sn-shadow)" filter="url(#sn-soft)"/><rect x="10.5" y="16" width="9" height="4.5" rx="1" fill="url(#sn-plate)"/><rect x="140.5" y="16" width="9" height="4.5" rx="1" fill="url(#sn-plate)"/><rect x="19.5" y="16" width="121" height="42" rx="2.6" fill="url(#sn-face)"/><rect x="19.5" y="16" width="121" height="42" rx="2.6" fill="url(#sn-streak)"/><rect x="19.5" y="45" width="121" height="13" rx="0" fill="var(--sn-deep)" opacity=".16"/><line x1="19.5" y1="45" x2="140.5" y2="45" class="sn-ink-soft"/><path class="sn-rim" d="M22.5 17.6 h115"/><rect x="19.5" y="16" width="121" height="42" rx="2.6" fill="none" class="sn-ink"/><rect x="12.5" y="28" width="7" height="11" rx="1.6" fill="url(#sn-cyl)"/><rect x="12.5" y="28" width="7" height="11" rx="1.6" fill="none" class="sn-ink"/><rect x="85" y="56.5" width="31" height="3.4" rx="1.2" fill="var(--sn-gasket)"/><rect x="85" y="56.5" width="31" height="3.4" rx="1.2" fill="none" class="sn-ink"/><rect x="86.5" y="59.2" width="28" height="24" rx="2.4" fill="url(#sn-cyl)"/><rect x="86.5" y="59.2" width="28" height="24" rx="2.4" fill="url(#sn-streak)"/><rect x="88.1" y="76.2" width="24.8" height="5.4" rx="1.8" fill="url(#sn-lens)"/><rect x="86.5" y="59.2" width="28" height="24" rx="2.4" fill="none" class="sn-ink"/><path class="sn-rim" d="M90.5 62.2 v14"/><rect x="67.5" y="29" width="56" height="16" rx="2" fill="var(--sn-deep)" opacity=".22"/><rect x="67.5" y="29" width="56" height="16" rx="2" fill="none" class="sn-ink-soft"/><text x="71.5" y="36.5" class="sn-etch">Binlet</text><text x="71.5" y="42.5" class="sn-etch sn-etch-dim">BL-SM-01</text></g></svg>
+        <figcaption><b>Back</b><span>121 × 42 mm</span><span class="dim">label panel, scanned at install</span></figcaption>
+      </figure>
+<figure class="view">
+        <svg viewBox="0 0 160 104" role="img" aria-label="Left view"><g><ellipse cx="80.00" cy="90.00" rx="38.00" ry="4.50" fill="var(--sn-shadow)" filter="url(#sn-soft)"/><rect x="37.5" y="16" width="9" height="4.5" rx="1" fill="url(#sn-plate)"/><rect x="113.5" y="16" width="9" height="4.5" rx="1" fill="url(#sn-plate)"/><rect x="46.5" y="16" width="67" height="42" rx="2.6" fill="url(#sn-face)"/><rect x="46.5" y="16" width="67" height="42" rx="2.6" fill="url(#sn-streak)"/><rect x="46.5" y="45" width="67" height="13" rx="0" fill="var(--sn-deep)" opacity=".16"/><line x1="46.5" y1="45" x2="113.5" y2="45" class="sn-ink-soft"/><path class="sn-rim" d="M49.5 17.6 h61"/><rect x="46.5" y="16" width="67" height="42" rx="2.6" fill="none" class="sn-ink"/><rect x="64.5" y="56.5" width="31" height="3.4" rx="1.2" fill="var(--sn-gasket)"/><rect x="66" y="59.2" width="28" height="24" rx="2.4" fill="url(#sn-cyl)"/><rect x="66" y="59.2" width="28" height="24" rx="2.4" fill="url(#sn-streak)"/><rect x="67.6" y="76.2" width="24.8" height="5.4" rx="1.8" fill="url(#sn-lens)"/><rect x="66" y="59.2" width="28" height="24" rx="2.4" fill="none" class="sn-ink"/><path class="sn-rim" d="M70 62.2 v14"/></g></svg>
+        <figcaption><b>Left</b><span>67 × 42 mm</span><span class="dim">probe Ø28 standing 24 proud</span></figcaption>
+      </figure>
+<figure class="view">
+        <svg viewBox="0 0 160 104" role="img" aria-label="Right view"><g><ellipse cx="80.00" cy="90.00" rx="38.00" ry="4.50" fill="var(--sn-shadow)" filter="url(#sn-soft)"/><rect x="37.5" y="16" width="9" height="4.5" rx="1" fill="url(#sn-plate)"/><rect x="113.5" y="16" width="9" height="4.5" rx="1" fill="url(#sn-plate)"/><rect x="46.5" y="16" width="67" height="42" rx="2.6" fill="url(#sn-mid-g)"/><rect x="46.5" y="16" width="67" height="42" rx="2.6" fill="url(#sn-streak)"/><rect x="46.5" y="45" width="67" height="13" rx="0" fill="var(--sn-deep)" opacity=".16"/><line x1="46.5" y1="45" x2="113.5" y2="45" class="sn-ink-soft"/><path class="sn-rim" d="M49.5 17.6 h61"/><rect x="46.5" y="16" width="67" height="42" rx="2.6" fill="none" class="sn-ink"/><circle cx="80.00" cy="33.00" r="6.9" fill="url(#sn-plate)"/><circle cx="80.00" cy="33.00" r="6.9" fill="none" class="sn-ink"/><circle cx="80.00" cy="33.00" r="3.9" fill="var(--sn-probe-lo)"/><path class="sn-ink" d="M80 33 q 18 -5 22 -14" stroke-width="1.4"/><rect x="64.5" y="56.5" width="31" height="3.4" rx="1.2" fill="var(--sn-gasket)"/><rect x="66" y="59.2" width="28" height="24" rx="2.4" fill="url(#sn-cyl)"/><rect x="66" y="59.2" width="28" height="24" rx="2.4" fill="url(#sn-streak)"/><rect x="67.6" y="76.2" width="24.8" height="5.4" rx="1.8" fill="url(#sn-lens)"/><rect x="66" y="59.2" width="28" height="24" rx="2.4" fill="none" class="sn-ink"/><path class="sn-rim" d="M70 62.2 v14"/></g></svg>
+        <figcaption><b>Right</b><span>67 × 42 mm</span><span class="dim">antenna gland Ø11</span></figcaption>
+      </figure>
+<figure class="view">
+        <svg viewBox="0 0 160 104" role="img" aria-label="Top view"><g><ellipse cx="80.00" cy="99.00" rx="54.00" ry="3.50" fill="var(--sn-shadow)" filter="url(#sn-soft)"/><rect x="41.5" y="9.5" width="16" height="9" rx="1.4" fill="url(#sn-plate)"/><rect x="41.5" y="9.5" width="16" height="9" rx="1.4" fill="none" class="sn-ink"/><rect x="102.5" y="9.5" width="16" height="9" rx="1.4" fill="url(#sn-plate)"/><rect x="102.5" y="9.5" width="16" height="9" rx="1.4" fill="none" class="sn-ink"/><rect x="41.5" y="85.5" width="16" height="9" rx="1.4" fill="url(#sn-plate)"/><rect x="41.5" y="85.5" width="16" height="9" rx="1.4" fill="none" class="sn-ink"/><rect x="102.5" y="85.5" width="16" height="9" rx="1.4" fill="url(#sn-plate)"/><rect x="102.5" y="85.5" width="16" height="9" rx="1.4" fill="none" class="sn-ink"/><rect x="19.5" y="18.5" width="121" height="67" rx="3" fill="url(#sn-plate)"/><rect x="19.5" y="18.5" width="121" height="67" rx="3" fill="url(#sn-streak)"/><rect x="23.5" y="22.5" width="113" height="59" rx="2" fill="none" class="sn-ink-soft"/><rect x="19.5" y="18.5" width="121" height="67" rx="3" fill="none" class="sn-ink"/><circle cx="49.50" cy="14.00" r="2.25" fill="var(--sn-deep)" opacity=".55"/><circle cx="49.50" cy="14.00" r="2.25" fill="none" class="sn-ink"/><circle cx="110.50" cy="14.00" r="2.25" fill="var(--sn-deep)" opacity=".55"/><circle cx="110.50" cy="14.00" r="2.25" fill="none" class="sn-ink"/><circle cx="49.50" cy="90.00" r="2.25" fill="var(--sn-deep)" opacity=".55"/><circle cx="49.50" cy="90.00" r="2.25" fill="none" class="sn-ink"/><circle cx="110.50" cy="90.00" r="2.25" fill="var(--sn-deep)" opacity=".55"/><circle cx="110.50" cy="90.00" r="2.25" fill="none" class="sn-ink"/><circle cx="59.50" cy="52.00" r="14" fill="none" class="sn-ink-soft" stroke-dasharray="3 2.4"/></g></svg>
+        <figcaption><b>Top</b><span>121 × 67 mm</span><span class="dim">4 × Ø4.5 on 61 × 76 centres</span></figcaption>
+      </figure>
+<figure class="view">
+        <svg viewBox="0 0 160 104" role="img" aria-label="Bottom view"><g><ellipse cx="80.00" cy="95.00" rx="54.00" ry="3.50" fill="var(--sn-shadow)" filter="url(#sn-soft)"/><rect x="19.5" y="18.5" width="121" height="67" rx="3" fill="url(#sn-face)"/><rect x="19.5" y="18.5" width="121" height="67" rx="3" fill="url(#sn-streak)"/><rect x="23" y="22" width="114" height="60" rx="2" fill="var(--sn-deep)" opacity=".18"/><rect x="23" y="22" width="114" height="60" rx="2" fill="none" class="sn-ink-soft"/><rect x="19.5" y="18.5" width="121" height="67" rx="3" fill="none" class="sn-ink"/><circle cx="28.50" cy="27.50" r="2.3" fill="url(#sn-plate)"/><circle cx="28.50" cy="27.50" r="2.3" fill="none" class="sn-ink"/><path class="sn-ink-soft" d="M27.2 27.5 h2.6 M28.5 26.2 v2.6"/><circle cx="131.50" cy="27.50" r="2.3" fill="url(#sn-plate)"/><circle cx="131.50" cy="27.50" r="2.3" fill="none" class="sn-ink"/><path class="sn-ink-soft" d="M130.2 27.5 h2.6 M131.5 26.2 v2.6"/><circle cx="28.50" cy="76.50" r="2.3" fill="url(#sn-plate)"/><circle cx="28.50" cy="76.50" r="2.3" fill="none" class="sn-ink"/><path class="sn-ink-soft" d="M27.2 76.5 h2.6 M28.5 75.2 v2.6"/><circle cx="131.50" cy="76.50" r="2.3" fill="url(#sn-plate)"/><circle cx="131.50" cy="76.50" r="2.3" fill="none" class="sn-ink"/><path class="sn-ink-soft" d="M130.2 76.5 h2.6 M131.5 75.2 v2.6"/><circle cx="59.50" cy="52.00" r="16" fill="var(--sn-gasket)"/><circle cx="59.50" cy="52.00" r="16" fill="none" class="sn-ink"/><circle cx="59.50" cy="52.00" r="14" fill="url(#sn-lens)"/><circle cx="59.50" cy="52.00" r="14" fill="none" class="sn-ink"/><circle cx="59.50" cy="52.00" r="10" fill="none" class="sn-ink-soft"/><circle cx="59.50" cy="52.00" r="4.5" fill="var(--sn-probe-lo)" opacity=".75"/><circle cx="55.50" cy="48.00" r="3" fill="#ffffff" opacity=".3"/><circle cx="129.50" cy="34.50" r="5.5" fill="none" class="sn-ink-soft" stroke-dasharray="3 2.4"/></g></svg>
+        <figcaption><b>Bottom</b><span>121 × 67 mm</span><span class="dim">probe axis 40 mm from the left end</span></figcaption>
+      </figure>
+  </div>
+
+  <p class="note"><b>Read this before building from it.</b> Only the 121 × 67 × 42 mm shell is a
+  datasheet figure. The probe, flanges, gland and bolt pattern are drawn to proportion to show the
+  shape and the fit — check every one against the real parts before drilling a lid or cutting a
+  shell.</p>
+
+  <div class="foot"><span>Binlet fill-level sensor · BL-SM-01 rev A</span><span>Sheet 1 of 2</span></div>
+</section>
+
+<section class="sheet">
+  <header class="title">
+    <div>
+      <h1>Specification and parts</h1>
+      <p class="sub">Binlet fill-level sensor · BL-SM-01</p>
+    </div>
+    <dl>
+      <div><dt>Rev</dt><dd>A</dd></div>
+      <div><dt>Date</dt><dd>2026-11-28</dd></div>
+    </dl>
+  </header>
+
+  <h2>Specification</h2>
+  <table class="spec">
+    <tbody>
+      <tr><th>Shell</th><td>Hammond 1591XXCSFLBK — polycarbonate, flanged, gasketed cover. 121 × 67 × 42 mm.</td></tr>
+      <tr><th>Sealing</th><td>IP54 (dust protected, splash resistant). Indoor bins; not rated for driving rain.</td></tr>
+      <tr><th>Measurement</th><td>Ultrasonic time of flight, 3 cm to 4.5 m. Probe sealed to IP67.</td></tr>
+      <tr><th>Radio</th><td>LoRaWAN. One uplink every 30 minutes: fill %, battery %, frame counter.</td></tr>
+      <tr><th>Power</th><td>One 3.6 V lithium thionyl chloride D cell, 19 Ah, replaceable without unbolting.</td></tr>
+      <tr><th>Mounting</th><td>Four M4 bolts through the flanges into the underside of the lid, on 61 × 76 mm centres.</td></tr>
+      <tr><th>Fill reading</th><td>fill % = (D − d) ÷ D, where D is the empty depth measured once at install and d is what the probe reads. Watch at 50%, full at 85%.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Parts</h2>
+  <table>
+    <thead><tr><th>Part</th><th>Component</th><th>Distributor</th><th class="n">Qty 1</th><th class="n">Qty 100+</th></tr></thead>
+    <tbody>
+      <tr><td>Ultrasonic probe</td><td>DFRobot A02YYUW (SEN0311)</td><td>DigiKey 11202577</td><td class="n">$17.88</td><td class="n">—</td></tr>
+      <tr><td>Radio + MCU</td><td>RAKwireless RAK3172-8-SM-NI</td><td>DigiKey 17138049</td><td class="n">$10.27</td><td class="n">$7.80</td></tr>
+      <tr><td>Battery</td><td>Tadiran TL-5930/S, D cell 3.6 V 19 Ah</td><td>DigiKey 512523</td><td class="n">$25.11</td><td class="n">$17.07</td></tr>
+      <tr><td>Shell</td><td>Hammond 1591XXCSFLBK</td><td>DigiKey 2357879</td><td class="n">$7.32</td><td class="n">—</td></tr>
+      <tr class="total"><td>Components only</td><td colspan="2">Not a production bill of materials</td><td class="n">$60.58</td><td class="n">—</td></tr>
+    </tbody>
+  </table>
+
+  <p class="note"><b>What that total leaves out.</b> Prices are 1-unit DigiKey pricing checked
+  2026-08-18 and will have moved. PCB fabrication and assembly, the antenna, connectors, passives,
+  mounting hardware, labour and FCC/IC certification are not in it. It is the cost of four parts,
+  not the cost of a sensor.</p>
+
+  <p class="note"><b>How the reading works.</b> The probe measures the distance down to the rubbish.
+  The empty depth from the probe face to the bin floor is measured once when the sensor is
+  installed, and the dashboard turns the two numbers into a percentage: fill % = (D − d) ÷ D. A bin
+  joins the crew's list at 50% and is marked full above 85%. A sensor that has not reported for six
+  hours is flagged offline, so a dead sensor is never read as an empty bin.</p>
+
+  <div class="foot"><span>Binlet fill-level sensor · BL-SM-01 rev A</span><span>Sheet 2 of 2</span></div>
+</section>
+
+</body>
+</html>

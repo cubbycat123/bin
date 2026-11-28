@@ -67,7 +67,7 @@ function runInWorker() {
   if (typeof SharedWorker === 'undefined') return null
   let worker
   try {
-    worker = new SharedWorker(new URL('./worker.js', import.meta.url), { type: 'module', name: 'binsight-demo' })
+    worker = new SharedWorker(new URL('./worker.js', import.meta.url), { type: 'module', name: 'binlet-demo' })
   } catch {
     return null
   }
@@ -162,6 +162,10 @@ export const demoApi = {
   reset: () => call('reset'),
 
   // There's no login in the demo; "Log out" leaves it.
+  async authMethods() {
+    return { google: false, password: true, known: true }
+  },
+  googleSignInUrl: () => EXIT_URL,
   async login() {
     return { ok: true }
   },

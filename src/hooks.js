@@ -30,6 +30,15 @@ export function useDialog(onClose) {
   return ref
 }
 
+/** The browser tab's title: "<page> · Binlet", so tabs and history entries
+ * say which page they are. */
+export function useDocumentTitle(page) {
+  useEffect(() => {
+    document.title = page ? `${page} · ${TITLE_SUFFIX}` : TITLE_SUFFIX
+  }, [page])
+}
+const TITLE_SUFFIX = import.meta.env.MODE === 'demo' ? 'Binlet live demo' : 'Binlet'
+
 /**
  * The current time, refreshed every `intervalMs`. For components that show
  * relative times ("5 min ago"): without it those labels only change when some

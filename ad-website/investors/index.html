@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Investors · %SITE_NAME%</title>
+  <meta name="description" content="%SITE_NAME% builds retrofit fill-level sensors and crew software for facility waste bins. Company overview, business model, unit economics, competition, roadmap and the founder." />
+  <link rel="canonical" href="%SITE_URL%/investors/" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <meta name="theme-color" content="#f2f3ef" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="%SITE_NAME%" />
+  <meta property="og:title" content="%SITE_NAME% · Company overview for investors" />
+  <meta property="og:description" content="Retrofit LoRaWAN fill-level sensors and a crew worklist for campuses, malls, venues and hospitals. Hardware plus a per-sensor subscription." />
+  <meta property="og:url" content="%SITE_URL%/investors/" />
+  <meta property="og:image" content="%SITE_URL%/og.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <link rel="preload" href="/node_modules/@fontsource-variable/host-grotesk/files/host-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/src/style.css" />
+
+  <!-- Same first-paint switch as the landing page (see index.html). -->
+  <script>
+    document.documentElement.classList.add('js')
+    setTimeout(function () {
+      var html = document.documentElement
+      if (!html.classList.contains('motion')) html.classList.add('no-motion')
+    }, 4000)
+  </script>
+  <script type="module" src="/src/motion.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="nav wrap" data-intro>
+    <a class="logo" href="/" aria-label="%SITE_NAME% home">
+      <span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 5h17" stroke="currentColor" stroke-width="2.2"/><path d="M5.5 7.6h13l-1.25 12.2a1.6 1.6 0 0 1-1.6 1.45H8.35a1.6 1.6 0 0 1-1.6-1.45Z" fill="currentColor"/><path d="M7.8 12h8.4" stroke="#9fd38a" stroke-width="2.4"/></svg></span>
+      %SITE_NAME%
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="/#how">Product</a>
+      <a href="/demo/">Live demo</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/investors/" aria-current="page">Investors</a>
+      <a href="#founder">Founder</a>
+    </nav>
+    <div class="nav-end">
+      <a class="pill pill-dark" href="mailto:%SITE_EMAIL%?subject=%SITE_NAME%%20investor%20inquiry">Contact <span class="pill-icon" aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <!-- Overview: what the company is, and the snapshot an investor scans first. -->
+    <section class="wrap" aria-labelledby="ir-title">
+      <div class="ir-hero">
+        <div class="ir-hero-copy">
+          <p class="label label-light" data-intro>For investors</p>
+          <h1 id="ir-title" data-intro>Sensor-driven collection for the bins facilities already own.</h1>
+          <p class="ir-lead" data-intro>
+            %SITE_NAME% is a retrofit LoRaWAN fill-level sensor and the software that turns its readings
+            into one prioritized worklist for custodial crews. Hardware plus a per-sensor subscription,
+            built for campuses, malls, venues and hospitals.
+          </p>
+          <div class="hero-actions" data-intro>
+            <a class="pill pill-light" href="mailto:%SITE_EMAIL%?subject=%SITE_NAME%%20investor%20inquiry">Contact the founder <span class="pill-icon" aria-hidden="true">↗</span></a>
+            <a class="pill pill-glass" href="/demo/">Try the live demo</a>
+          </div>
+        </div>
+
+        <dl class="snapshot" data-intro>
+          <div><dt>Stage</dt><dd>Pre-seed, pre-revenue</dd></div>
+          <div><dt>Model</dt><dd>Hardware + recurring software</dd></div>
+          <div><dt>Pricing</dt><dd>$100 per sensor, then $10 a month</dd></div>
+          <div><dt>First market</dt><dd>Canadian facilities</dd></div>
+          <div><dt>Founded</dt><dd>2026, Vaughan, Ontario</dd></div>
+          <div><dt>Team</dt><dd>Solo founder</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- Proof first: what exists and can be checked today. -->
+    <section class="facts wrap" aria-labelledby="proof-title">
+      <div class="facts-head">
+        <h2 id="proof-title" data-split>Built, tested and open to inspect.</h2>
+        <p data-reveal>The whole platform is in a public repository: the server, the supervisor dashboard, the crew app and this website. Nothing on this page asks to be taken on trust.</p>
+      </div>
+      <dl class="facts-list">
+        <div data-reveal><dt>Automated server tests</dt><dd>61</dd></div>
+        <div data-reveal><dt>Recurring, per sensor</dt><dd>$10/mo</dd></div>
+        <div data-reveal><dt>Sensor parts, single units (USD)</dt><dd>$45–61</dd></div>
+      </dl>
+    </section>
+
+    <!-- The opportunity. -->
+    <section class="ir-section wrap" aria-labelledby="opportunity-title">
+      <div class="split-head">
+        <div>
+          <p class="label" data-reveal>The opportunity</p>
+          <h2 id="opportunity-title" data-split>Facilities pay crews to empty bins that aren't full.</h2>
+        </div>
+        <p data-reveal>
+          Most facility crews work a fixed round: every bin, on the same days, full or not. Labour goes
+          to half-empty bins while busy ones overflow between visits. The established answers either
+          replace the bin outright or are sold to cities and haulers through quote-based contracts.
+        </p>
+      </div>
+
+      <div class="ir-cards">
+        <article class="ir-card" data-reveal>
+          <span class="ir-card-n">01</span>
+          <h3>A retrofit, not a replacement</h3>
+          <p>%SITE_NAME% mounts under the lid of the bins a site already owns. No new bins, no wiring, and no cellular plan per sensor.</p>
+        </article>
+        <article class="ir-card" data-reveal>
+          <span class="ir-card-n">02</span>
+          <h3>Built for facility teams</h3>
+          <p>Campuses, malls, venues and hospitals run hundreds of bins with small crews. They need a list on a phone, not a municipal routing system.</p>
+        </article>
+        <article class="ir-card" data-reveal>
+          <span class="ir-card-n">03</span>
+          <h3>Priced to say yes to</h3>
+          <p>Published per-sensor pricing and a free 30-day pilot, in place of an enterprise sales cycle. A site can start with ten bins.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Business model and unit economics. -->
+    <section class="ir-section wrap" id="model" aria-labelledby="model-title">
+      <div class="split-head">
+        <div>
+          <p class="label" data-reveal>Business model</p>
+          <h2 id="model-title" data-split>Hardware once, software every month.</h2>
+        </div>
+        <p data-reveal>
+          Each sensor is sold once and billed monthly for service, so revenue grows with every bin a
+          customer adds. Readings travel over LoRaWAN, so there's no per-sensor data plan behind the
+          subscription.
+        </p>
+      </div>
+
+      <div class="price-grid">
+        <div class="price-card" data-reveal>
+          <p class="price-label">Per sensor, once</p>
+          <p class="price-n">$100</p>
+        </div>
+        <div class="price-card" data-reveal>
+          <p class="price-label">Per sensor, per month</p>
+          <p class="price-n">$10</p>
+        </div>
+        <div class="calc" data-reveal>
+          <p class="calc-title">Example: a 200-bin campus</p>
+          <dl class="calc-lines ir-calc-lines">
+            <div><dt>Sensors, 200 × $100</dt><dd>$20,000</dd></div>
+            <div><dt>Service, 200 × $10</dt><dd>$2,000 / month</dd></div>
+            <div class="calc-total"><dt>Recurring, per year</dt><dd>$24,000</dd></div>
+          </dl>
+          <p class="calc-foot">Worked from the published prices. An illustration, not a signed customer.</p>
+        </div>
+      </div>
+
+      <div class="ir-econ" data-reveal>
+        <div class="ir-econ-head">
+          <h3>What a sensor costs to make</h3>
+          <p>Each part priced against a real distributor listing. Over three years of service a sensor brings in $460: $100 once, plus $360 in subscription.</p>
+        </div>
+        <div class="ir-table-wrap">
+          <table class="ir-table">
+            <caption class="sr-only">Sensor components and their single-unit prices</caption>
+            <thead>
+              <tr><th scope="col">Part</th><th scope="col">Chosen component</th><th scope="col" class="num">1 unit</th><th scope="col" class="num">At volume</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Ultrasonic distance sensor</th><td>DFRobot A02YYUW, IP67 probe</td><td class="num">$17.88</td><td class="num">—</td></tr>
+              <tr><th scope="row">LoRa radio and microcontroller</th><td>RAK3172 (STM32WL)</td><td class="num">$10.27</td><td class="num">$7.80 <small>at 100</small></td></tr>
+              <tr><th scope="row">Battery, 3.6 V lithium</th><td>Tadiran AA or D cell</td><td class="num">$9.30–25.11</td><td class="num">$6.14–17.07</td></tr>
+              <tr><th scope="row">Enclosure</th><td>Hammond 1591XXCSFLBK, gasketed</td><td class="num">$7.32</td><td class="num">—</td></tr>
+            </tbody>
+            <tfoot>
+              <tr><th scope="row" colspan="2">Components</th><td class="num">$44.77–60.58</td><td class="num"></td></tr>
+            </tfoot>
+          </table>
+        </div>
+        <p class="ir-fine">
+          These are the production parts. Today's prototype runs on a Heltec development board with a
+          VL53L0X laser distance sensor, which production units replace with the ultrasonic probe.
+          DigiKey prices in USD, checked August 2026. Components only: the circuit board, assembly and
+          radio certification aren't priced yet, so this is a floor on cost, not a full production cost.
+          Every source is linked in <a href="%SITE_REPO_URL%/blob/main/Financials/unit-economics.md">Financials/unit-economics.md</a>.
+        </p>
+      </div>
+    </section>
+
+    <!-- Competition. -->
+    <section class="ir-section wrap" id="competition" aria-labelledby="competition-title">
+      <div class="split-head">
+        <div>
+          <p class="label" data-reveal>Competition</p>
+          <h2 id="competition-title" data-split>Cheaper to start than the alternatives.</h2>
+        </div>
+        <p data-reveal>
+          None of the established players publish list prices; all three sell through quotes. The
+          figures below are third-party estimates, each sourced and dated in the repository.
+        </p>
+      </div>
+
+      <div class="ir-table-wrap" data-reveal>
+        <table class="ir-table ir-compare">
+          <caption class="sr-only">How %SITE_NAME% compares with established smart-waste products</caption>
+          <thead>
+            <tr><th scope="col">Company</th><th scope="col">What it is</th><th scope="col">To start</th><th scope="col">How it's sold</th></tr>
+          </thead>
+          <tbody>
+            <tr class="is-us"><th scope="row">%SITE_NAME%</th><td>Retrofit sensor under the lid of existing bins</td><td>$100 per sensor + $10 / month</td><td>Published price, free 30-day pilot</td></tr>
+            <tr><th scope="row">Bigbelly</th><td>Solar compactor that replaces the bin</td><td>≈ $4,000 per unit<sup>1</sup></td><td>Quote; purchase or 5-year lease</td></tr>
+            <tr><th scope="row">Sensoneo</th><td>Retrofit fill-level sensor and software</td><td>≈ €209 per sensor<sup>2</sup></td><td>Quote and resellers</td></tr>
+            <tr><th scope="row">Enevo</th><td>Sensors and service for haulers and cities</td><td>Not published</td><td>Quote-based contracts</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="ir-fine">
+        <sup>1</sup> Third-party aggregator estimate. <sup>2</sup> European reseller listing, excluding VAT
+        and shipping. Both checked August 2026; details and links in
+        <a href="%SITE_REPO_URL%/blob/main/Competitors/competitor-analysis.md">Competitors/competitor-analysis.md</a>.
+      </p>
+    </section>
+
+    <!-- Where it stands, honestly, and what comes next. -->
+    <section class="ir-section wrap" id="roadmap" aria-labelledby="roadmap-title">
+      <div class="split-head">
+        <div>
+          <p class="label" data-reveal>Where it stands</p>
+          <h2 id="roadmap-title" data-split>The software is built. The hardware is a working prototype.</h2>
+        </div>
+        <p data-reveal>
+          %SITE_NAME% has no paying customers yet. Here is what exists today, what comes next, and what
+          has to happen before a commercial sale.
+        </p>
+      </div>
+
+      <ol class="roadmap">
+        <li class="roadmap-col roadmap-col--done" data-reveal>
+          <p class="roadmap-when"><span class="roadmap-dot" aria-hidden="true"></span>Built</p>
+          <ul>
+            <li>Supervisor dashboard: live map, alerts, suggested routes, per-bin history and CSV export</li>
+            <li>Crew worklist for phones, with undo and offline handling</li>
+            <li>Google sign-in, role-based access and a hardened API, covered by 61 automated tests</li>
+            <li>The Things Network integration, and a live demo that runs in the browser</li>
+            <li>Working sensor prototype (a Heltec board with a laser distance sensor) and the BL-100 enclosure design</li>
+          </ul>
+        </li>
+        <li class="roadmap-col" data-reveal>
+          <p class="roadmap-when"><span class="roadmap-dot" aria-hidden="true"></span>Next</p>
+          <ul>
+            <li>The sealed ultrasonic probe in place of the prototype's laser sensor</li>
+            <li>Measured power budget, to confirm multi-year battery life</li>
+            <li>Custom circuit board around the STM32WL radio module</li>
+            <li>First free 30-day pilot at a Canadian facility</li>
+          </ul>
+        </li>
+        <li class="roadmap-col" data-reveal>
+          <p class="roadmap-when"><span class="roadmap-dot" aria-hidden="true"></span>Before selling</p>
+          <ul>
+            <li>Radio certification (ISED Canada and FCC)</li>
+            <li>Email and text alerts when a bin fills or a sensor goes quiet</li>
+            <li>A small production run for paid pilots</li>
+          </ul>
+        </li>
+      </ol>
+    </section>
+
+    <!-- About the founder. -->
+    <section class="ir-section wrap" id="founder" aria-labelledby="founder-title">
+      <div class="founder" data-reveal>
+        <div class="founder-id">
+          <span class="founder-mark" aria-hidden="true">T</span>
+          <p class="founder-name">Tony</p>
+          <p class="founder-role">Founder, %SITE_NAME%<br />Vaughan, Ontario</p>
+          <ul class="founder-skills" aria-label="Skills">
+            <li>JavaScript</li><li>Node.js</li><li>React</li><li>Python</li><li>Java</li><li>C++</li><li>SQL</li><li>LoRaWAN</li>
+          </ul>
+        </div>
+        <div class="founder-text">
+          <p class="label">About the founder</p>
+          <h2 id="founder-title" data-split>Built end to end by one founder.</h2>
+          <p>
+            I'm Tony, a Grade 12 student in Vaughan, Ontario, graduating in June 2027. I've built %SITE_NAME%
+            on my own since August 2026: the sensor prototype and its enclosure, the server that takes in
+            readings, the supervisor dashboard, the crew app, and this website.
+          </p>
+          <p>
+            In summer 2026 I worked as a web development and AI automation intern at two local businesses,
+            rebuilding their websites and automating office workflows with large language models. In
+            Grade 9 I co-founded my school's chess club and programming club, and grew each to about 20
+            members.
+          </p>
+          <p>
+            I'd rather be early and specific than polished and vague, so everything on this page can be
+            checked against the code and the research behind it.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- What would help. -->
+    <section class="ir-section wrap" aria-labelledby="ask-title">
+      <div class="split-head">
+        <div>
+          <p class="label" data-reveal>What I'm looking for</p>
+          <h2 id="ask-title" data-split>Three kinds of people to talk to.</h2>
+        </div>
+        <p data-reveal>Each of these moves %SITE_NAME% from a working prototype to a first paying site.</p>
+      </div>
+
+      <div class="ir-cards">
+        <article class="ir-card ir-card--tint" data-reveal>
+          <h3>Pilot sites</h3>
+          <p>A Canadian campus, mall, venue or hospital willing to put sensors on a handful of bins for 30 days, free.</p>
+        </article>
+        <article class="ir-card ir-card--tint" data-reveal>
+          <h3>Advisors</h3>
+          <p>People who have taken a hardware product through certification and manufacturing, or sold to facility managers.</p>
+        </article>
+        <article class="ir-card ir-card--tint" data-reveal>
+          <h3>Early-stage investors</h3>
+          <p>Angels and pre-seed funds who back young founders and IoT hardware. I'm glad to walk through the code, the numbers and the plan.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Materials. -->
+    <section class="ir-section wrap" aria-labelledby="materials-title">
+      <div class="split-head">
+        <div>
+          <p class="label" data-reveal>Materials</p>
+          <h2 id="materials-title" data-split>Check the work.</h2>
+        </div>
+        <p data-reveal>The product, the code and the research, in one place.</p>
+      </div>
+      <ul class="materials" data-reveal>
+        <li><a href="/demo/"><span>Live demo</span><small>The real dashboard and crew app, on simulated bins</small><i aria-hidden="true">↗</i></a></li>
+        <li><a href="%SITE_REPO_URL%"><span>Source code</span><small>Server, dashboard, crew app and website, on GitHub</small><i aria-hidden="true">↗</i></a></li>
+        <li><a href="%SITE_REPO_URL%/blob/main/Financials/unit-economics.md"><span>Unit economics</span><small>Sensor bill of materials with sourced prices</small><i aria-hidden="true">↗</i></a></li>
+        <li><a href="%SITE_REPO_URL%/blob/main/Competitors/competitor-analysis.md"><span>Competitor research</span><small>Bigbelly, Sensoneo and Enevo pricing, sourced and dated</small><i aria-hidden="true">↗</i></a></li>
+        <li><a href="%SITE_REPO_URL%/blob/main/SECURITY.md"><span>Security overview</span><small>How sign-in, sensor data and the API are protected</small><i aria-hidden="true">↗</i></a></li>
+      </ul>
+    </section>
+
+    <!-- Contact. -->
+    <section class="wrap" aria-labelledby="contact-title">
+      <div class="pilot ir-contact" data-reveal>
+        <div class="pilot-copy">
+          <p class="label label-light">Get in touch</p>
+          <h2 id="contact-title" data-split>Let's talk.</h2>
+          <p>Questions, a pilot site, an introduction, or a closer look at the numbers. Email me directly.</p>
+        </div>
+        <div class="ir-contact-end">
+          <a class="pill pill-light" href="mailto:%SITE_EMAIL%?subject=%SITE_NAME%%20investor%20inquiry">Email the founder <span class="pill-icon" aria-hidden="true">↗</span></a>
+          <p class="pilot-direct"><a href="mailto:%SITE_EMAIL%">%SITE_EMAIL%</a></p>
+        </div>
+      </div>
+      <p class="ir-disclaimer">
+        This page is for information only. It is not an offer to sell, or a solicitation of an offer to
+        buy, any securities. Competitor prices are third-party estimates; %SITE_NAME%'s costs are
+        component prices, not a full production cost; the campus example is an illustration.
+      </p>
+    </section>
+  </main>
+
+  <footer class="footer wrap">
+    <div class="footer-card">
+      <div class="footer-top">
+        <p class="footer-note">Fill-level sensors for facility waste bins.<br />Vaughan, Ontario.</p>
+        <nav class="footer-links" aria-label="Footer">
+          <a href="/#how">How it works</a>
+          <a href="/demo/">Live demo</a>
+          <a href="/#pricing">Pricing</a>
+          <a href="/investors/">Investors</a>
+          <a href="/#pilot">Request a pilot</a>
+          <a href="%SITE_REPO_URL%">GitHub</a>
+        </nav>
+      </div>
+      <p class="footer-mark" aria-hidden="true">%SITE_NAME%</p>
+      <div class="footer-legal">
+        <span>© %YEAR% %SITE_NAME%</span>
+        <span><a href="/">Back to the product</a></span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -94,7 +94,7 @@ void handleCommand(char command) {
 void setup() {
   Serial.begin(115200);
   delay(1000);
-  Serial.println("BINSENSE ONE-SENSOR CALIBRATION v3 (VL53L0X)");
+  Serial.println("BINLET ONE-SENSOR CALIBRATION v3 (VL53L0X)");
   Serial.println("If you see the old BinSense output, this sketch was not uploaded.");
 
   settingsReady = settings.begin("binsense", false);

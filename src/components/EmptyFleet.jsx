@@ -23,7 +23,7 @@ export default function EmptyFleet({ connection, onAdd, onSimulate }) {
         <h2>Can't reach the backend</h2>
         <p className="fleet-empty-lead">
           The dashboard is running but nothing is answering on <code>/api</code>. Live readings
-          arrive over a WebSocket from the BinSight server — without it there's no data to show.
+          arrive over a WebSocket from the Binlet server — without it there's no data to show.
         </p>
         <ol className="fleet-empty-steps">
           <li>

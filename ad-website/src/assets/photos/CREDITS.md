@@ -12,6 +12,6 @@ footer anyway. Converted to WebP at the widths the page uses.
 | `bin-leaves-*.webp` | [Green bin in autumn leaves](https://unsplash.com/photos/a-green-trash-can-sitting-next-to-a-tree-yjfmy2qUk4c) | [Ted Balmer](https://unsplash.com/@midkiffaries) |
 | `bin-field-*.webp` | [Green bin in a field](https://unsplash.com/photos/green-dog-waste-bin-in-a-rural-field-Md4p5wHI9-Y) | [Erwin Bosman](https://unsplash.com/@erwinbosman) |
 
-They're stock photos of ordinary park bins, not BinSight installations. The
+They're stock photos of ordinary park bins, not Binlet installations. The
 reading drawn over the hero photo is an illustration of what a sensor
 reports.

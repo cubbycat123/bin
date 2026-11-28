@@ -6,27 +6,35 @@
 // same reasoning as auth.js's own header comment about not merging
 // transport-specific auth into receiveUplink().
 //
-// Design: two shared passwords, one per ROLE, not per-user accounts.
+// Two ways to get a session, both ending in the same cookie:
 //
-//   BINSIGHT_DASHBOARD_SECRET  -> role "supervisor": everything.
-//   BINSIGHT_CREW_SECRET       -> role "crew" (optional): see the bins and mark
-//                                 them emptied. Cannot register or delete bins
-//                                 or create demo data. Meant for the phones the
-//                                 collection crews carry — the devices most
-//                                 likely to be lost or shared.
+//  - Google sign-in (server/google.js): one person, one Google account, and a
+//    role from the allowlist. The session records who it is. The better way.
+//  - Shared passwords, one per ROLE (this file), for places without Google
+//    accounts:
+//      BINSIGHT_DASHBOARD_SECRET  -> role "supervisor": everything.
+//      BINSIGHT_CREW_SECRET       -> role "crew" (optional): see the bins and
+//                                    mark them emptied. Cannot register or
+//                                    delete bins or create demo data. Meant for
+//                                    the phones the collection crews carry —
+//                                    the devices most likely to be lost or
+//                                    shared.
+//    Each is optional once Google sign-in has supervisors; at least one way to
+//    sign in as a supervisor must exist or the server won't start.
 //
-// Logging in exchanges the password for a signed, expiring session token kept
+// Signing in exchanges the credential for a signed, expiring session token kept
 // in an httpOnly cookie. The token is self-verifying (HMAC) and carries its
-// role and a random session id, so checking one costs a signature check, not a
-// database lookup. The only server-side state is a small in-memory list of
-// session ids that were logged out early (see revokeSession).
+// role, a random session id and (for Google) the person's email and name, so
+// checking one costs a signature check, not a database lookup. The only
+// server-side state is a small in-memory list of session ids that were logged
+// out early (see revokeSession).
 //
-// Explicit limitation, worth stating plainly rather than glossing over: each
-// role is still one shared credential behind which any number of people can
-// sit. It stops a stranger on the internet from reading live bin data or
-// issuing commands, and it keeps crew phones from doing supervisor things; it
-// does not give you an audit trail of *which* team member did what, and it
-// can't revoke one person's access without changing that role's password.
+// Explicit limitation of the passwords, worth stating plainly: each is one
+// shared credential behind which any number of people can sit. It stops a
+// stranger on the internet from reading live bin data or issuing commands, and
+// it keeps crew phones from doing supervisor things; it does not say *which*
+// team member did what, and it can't lock out one person without changing
+// that role's password. Google sign-in does both.
 //
 // The signing key is generated fresh at process start and never persisted,
 // so every server restart invalidates all sessions (everyone has to log in
@@ -42,7 +50,7 @@ const ENV_VAR = 'BINSIGHT_DASHBOARD_SECRET'
 const CREW_ENV_VAR = 'BINSIGHT_CREW_SECRET'
 const MIN_LENGTH = 16
 
-export const SESSION_COOKIE = 'binsight_session'
+export const SESSION_COOKIE = 'binlet_session'
 // One working shift. Overridable (in ms) so a deployment can shorten it, and so
 // the expiry paths can be exercised without waiting half a day.
 export const SESSION_TTL_MS = Number(process.env.BINSIGHT_SESSION_TTL_MS) > 0
@@ -67,27 +75,33 @@ function checkStrength(name, secret) {
   console.warn(`[session] ${message} (allowed outside production)`)
 }
 
-/** Fail-loud startup check, same shape as auth.js's requireUplinkSecret(). */
-export function requireDashboardSecret() {
+/**
+ * Fail-loud startup check, same shape as auth.js's requireUplinkSecret().
+ * `googleSupervisors`: whether Google sign-in can let a supervisor in, in which
+ * case the supervisor password becomes optional.
+ */
+export function requireDashboardSecret({ googleSupervisors = false } = {}) {
   const secret = configured(ENV_VAR)
 
-  if (!secret) {
+  if (!secret && !googleSupervisors) {
     console.error(
       `\n[session] ${ENV_VAR} is not set — refusing to start.\n\n` +
         '  The dashboard (bin CRUD, live WebSocket feed) must not run without a\n' +
-        '  login. Generate a secret and put it in .env:\n\n' +
+        '  login, and there is no other way to sign in as a supervisor. Either set\n' +
+        '  up Google sign-in (see README.md), or generate a password and put it\n' +
+        '  in .env:\n\n' +
         '    node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"\n\n' +
         `  Then add   ${ENV_VAR}=<that value>   to .env (see .env.example).\n`,
     )
     process.exit(1)
   }
-  checkStrength(ENV_VAR, secret)
+  if (secret) checkStrength(ENV_VAR, secret)
 
   const crew = configured(CREW_ENV_VAR)
   if (crew) {
     // Same value for both would make every crew phone a supervisor: login()
     // can only tell the roles apart by the password.
-    if (secretsMatch(crew, secret)) {
+    if (secret && secretsMatch(crew, secret)) {
       console.error(
         `\n[session] ${CREW_ENV_VAR} must differ from ${ENV_VAR} — refusing to start.\n\n` +
           '  The password is how the server tells a crew login from a supervisor\n' +
@@ -104,6 +118,9 @@ export function requireDashboardSecret() {
 /** Whether a separate crew login is configured (for the startup banner). */
 export const crewLoginEnabled = () => configured(CREW_ENV_VAR) !== ''
 
+/** Whether any password signs in at all; if not, the login screen hides the field. */
+export const passwordLoginEnabled = () => configured(ENV_VAR) !== '' || configured(CREW_ENV_VAR) !== ''
+
 function secretsMatch(provided, expected) {
   const a = createHash('sha256').update(String(provided), 'utf8').digest()
   const b = createHash('sha256').update(String(expected), 'utf8').digest()
@@ -114,25 +131,54 @@ function sign(payload) {
   return createHmac('sha256', signingKey).update(payload).digest('base64url')
 }
 
+// Longer than any generated secret; past this it can't be right, and there's
+// no reason to hash a megabyte to find that out.
+const MAX_PASSWORD_LENGTH = 1024
+
 /**
- * Password check + issue a session token. Returns { token, role }, or null on
- * a wrong password. Both comparisons always run so a supervisor login and a
- * crew login take the same time.
+ * A new session for `role`. `user` ({ email, name }) names the person for a
+ * Google sign-in; a password session has none. Returns { token, role, user }.
+ * A fresh random id every time, so a session can never be fixed in advance.
+ */
+export function issueSession(role, user = null) {
+  if (!ROLES.includes(role)) throw new Error(`unknown role ${role}`)
+  const body = { sid: randomBytes(16).toString('base64url'), role, exp: Date.now() + SESSION_TTL_MS }
+  if (user) {
+    body.email = String(user.email).slice(0, 254)
+    if (user.name) body.name = String(user.name).slice(0, 100)
+    body.via = 'google'
+  }
+  const payload = Buffer.from(JSON.stringify(body)).toString('base64url')
+  return { token: `${payload}.${sign(payload)}`, role, user: publicUser(body) }
+}
+
+/** The part of a session the page may see: who, not how to forge it. */
+export function publicUser(session) {
+  return session?.email ? { email: session.email, name: session.name ?? null, via: session.via ?? 'google' } : null
+}
+
+/**
+ * Password check + issue a session token. Returns { token, role, user }, or
+ * null on a wrong password. Both comparisons always run so a supervisor login
+ * and a crew login take the same time.
+ *
+ * Spaces around what was typed are ignored, as they are around the configured
+ * secrets: a password copied out of a terminal or an email often brings one
+ * along, and "wrong password" for the right one sent people hunting a typo.
  */
 export function login(password) {
-  if (typeof password !== 'string' || !password) return null
+  if (typeof password !== 'string' || password.length > MAX_PASSWORD_LENGTH) return null
+  const typed = password.trim()
+  if (!typed) return null
 
-  const isSupervisor = secretsMatch(password, configured(ENV_VAR))
+  const supervisorSecret = configured(ENV_VAR)
   const crewSecret = configured(CREW_ENV_VAR)
-  const isCrew = secretsMatch(password, crewSecret) && crewSecret !== ''
+  const isSupervisor = secretsMatch(typed, supervisorSecret) && supervisorSecret !== ''
+  const isCrew = secretsMatch(typed, crewSecret) && crewSecret !== ''
 
   const role = isSupervisor ? 'supervisor' : isCrew ? 'crew' : null
   if (!role) return null
-
-  const payload = Buffer.from(
-    JSON.stringify({ sid: randomBytes(16).toString('base64url'), role, exp: Date.now() + SESSION_TTL_MS }),
-  ).toString('base64url')
-  return { token: `${payload}.${sign(payload)}`, role }
+  return issueSession(role)
 }
 
 // Session ids that were logged out before their token expired. Entries carry
@@ -144,11 +190,12 @@ function pruneRevoked(now = Date.now()) {
 }
 
 /**
- * Verify a session token from a cookie. Returns { sid, role, exp } for a live
- * session, or null for anything else (missing, forged, expired, logged out).
+ * Verify a session token from a cookie. Returns { sid, role, exp, email?,
+ * name?, via? } for a live session, or null for anything else (missing,
+ * forged, expired, logged out).
  */
 export function verifySession(token) {
-  if (!token || typeof token !== 'string') return null
+  if (!token || typeof token !== 'string' || token.length > 4096) return null
 
   const dot = token.lastIndexOf('.')
   if (dot < 1) return null
@@ -161,11 +208,13 @@ export function verifySession(token) {
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null
 
   try {
-    const { sid, role, exp } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))
+    const { sid, role, exp, email, name, via } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))
     if (typeof sid !== 'string' || !ROLES.includes(role)) return null
     if (typeof exp !== 'number' || Date.now() >= exp) return null
     if (revoked.has(sid)) return null
-    return { sid, role, exp }
+    const session = { sid, role, exp }
+    if (typeof email === 'string') Object.assign(session, { email, name: typeof name === 'string' ? name : null, via })
+    return session
   } catch {
     return null
   }

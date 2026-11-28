@@ -4,23 +4,25 @@ import { LOW_BATTERY_THRESHOLD } from '../config'
 import { needsCollection } from '../status'
 import { useNow } from '../hooks'
 import { timeAgo } from '../utils'
+import { Link, withQuery } from '../router'
+import { binPath } from '../pages'
 
-function AlertRow({ bin, children, onSelect }) {
+function AlertRow({ bin, children }) {
   return (
     <div className="alert-row">
-      <button className="alert-row-main" onClick={() => onSelect(bin.id)}>
+      <Link className="alert-row-main" to={binPath(bin.id)}>
         <span className="bin-name">
           {bin.name}
           {bin.simulated && <span className="demo-label"> · Demo</span>}
         </span>
         <span className="bin-address">{bin.address}</span>
-      </button>
+      </Link>
       {children}
     </div>
   )
 }
 
-export default function AlertsPanel({ bins, onSelect, onLocate, onCollect }) {
+export default function AlertsPanel({ bins, onCollect }) {
   const now = useNow()
   // The same bins as the crew worklist and the route (needsCollection), worst
   // first — not a stricter "full only" list that disagreed with them.
@@ -48,14 +50,14 @@ export default function AlertsPanel({ bins, onSelect, onLocate, onCollect }) {
             <span className="section-count">{full.length}</span>
           </h2>
           {full.map((bin) => (
-            <AlertRow key={bin.id} bin={bin} onSelect={onSelect}>
+            <AlertRow key={bin.id} bin={bin}>
               <div className="alert-row-fill">
                 <FillBar value={bin.fillPercentage} status={bin.status} />
               </div>
               <div className="alert-row-actions">
-                <button className="btn btn--ghost" onClick={() => onLocate(bin.id)}>
+                <Link className="btn btn--ghost" to={withQuery('/map', { bin: bin.id })}>
                   <IconMapPin width={14} height={14} /> Locate
-                </button>
+                </Link>
                 <button className="btn btn--primary" onClick={() => onCollect(bin.id)}>
                   <IconCheck width={14} height={14} /> Mark collected
                 </button>
@@ -72,7 +74,7 @@ export default function AlertsPanel({ bins, onSelect, onLocate, onCollect }) {
             <span className="section-count">{offline.length}</span>
           </h2>
           {offline.map((bin) => (
-            <AlertRow key={bin.id} bin={bin} onSelect={onSelect}>
+            <AlertRow key={bin.id} bin={bin}>
               <span className="alert-row-note">Last signal {timeAgo(bin.lastUpdated, now)}</span>
               <StatusPill status="offline" />
             </AlertRow>
@@ -87,7 +89,7 @@ export default function AlertsPanel({ bins, onSelect, onLocate, onCollect }) {
             <span className="section-count">{lowBattery.length}</span>
           </h2>
           {lowBattery.map((bin) => (
-            <AlertRow key={bin.id} bin={bin} onSelect={onSelect}>
+            <AlertRow key={bin.id} bin={bin}>
               <span className="alert-row-note">
                 {Math.round(bin.batteryPercentage)}% remaining — schedule sensor service
               </span>

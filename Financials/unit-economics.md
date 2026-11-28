@@ -1,50 +1,51 @@
-# Unit economics — sensor BOM
+# Unit economics — sensor bill of materials
 
-Researched overnight, 2026-08-18, as Task 4 of `BinSight_Overnight_Task_Brief.md`.
-This file didn't exist before tonight — the brief described it as having
-`$[ ]` placeholders to fill in, but no such file was present anywhere in the
-repo, so this is written fresh rather than edited from an existing draft.
+Component pricing for the BL-100 sensor node, researched 2026-08-18.
 
-**Scope, stated plainly:** this prices the four component categories the
-brief asked for — ultrasonic sensor, LoRa radio/MCU, battery, enclosure —
-each against one real, currently-listed distributor part with a link and
-today's date. It is **not** a complete production BOM: PCB fabrication,
-assembly/labor, antenna, connectors, passives, and packaging aren't priced
-here because the brief didn't ask for them and pricing them accurately needs
-a finished schematic, which doesn't exist yet. Don't quote the totals below
-as "the sensor costs $X to build" without that caveat attached.
+**Scope:** this prices the four main component categories — ultrasonic
+sensor, LoRa radio/MCU, battery, enclosure — each against one real,
+currently listed distributor part, with a link and the date it was checked.
+It is **not** a complete production BOM: PCB fabrication, assembly and
+labour, antenna, connectors, passives and packaging aren't priced yet,
+because pricing them accurately needs a finished schematic. Don't quote the
+totals below as "the sensor costs $X to build" without that caveat.
 
-All prices are 1-unit distributor pricing in USD, pulled directly from live
-DigiKey product pages on 2026-08-18. Volume pricing (relevant once past the
-pilot stage) is included wherever the distributor listed it.
+**Prototype vs production:** these are the production parts. The working
+prototype runs on a Heltec WiFi LoRa 32 V3 development board (ESP32-S3 with
+an SX1262 LoRa radio) and a VL53L0X laser time-of-flight sensor; production
+units move to the ultrasonic probe and RAK3172 module priced below. The
+prototype's own parts aren't priced here.
+
+All prices are single-unit distributor pricing in USD, taken from live
+DigiKey product pages on 2026-08-18. Volume pricing is included wherever the
+distributor listed it.
 
 ---
 
 ## Ultrasonic distance sensor
 
-**DFRobot A02YYUW (DigiKey SKU: SEN0311)** — $17.88 (qty 1), in stock.
-IP67-rated waterproof probe, UART interface, 3–450cm range. Marketed
-specifically for tank/bin fill-level sensing, which is the actual use case
-here (not adapted from a general-purpose rangefinder).
+**DFRobot A02YYUW (DigiKey SKU: SEN0311)** — $17.88 (qty 1), in stock when
+checked. IP67-rated waterproof probe, UART interface, 3–450 cm range.
+Marketed specifically for tank and bin fill-level sensing, which is the
+actual use case here (not adapted from a general-purpose rangefinder).
 Source: [DigiKey product page](https://www.digikey.com/en/products/detail/dfrobot/SEN0311/11202577), checked 2026-08-18.
 
 Alternative worth knowing about: TDK InvenSense CH101/CH201 — a much
-lower-power ultrasonic time-of-flight sensor (reflow-solderable SoC, not a
+lower-power ultrasonic time-of-flight sensor (a reflow-solderable SoC, not a
 wired probe module), which would matter more at production volume for
-battery life, but has a shorter usable range (CH101: ~1.2m) than a
-deep dumpster/roll-off container might need. Not priced here — no
-single-unit distributor listing found with a direct price in this search;
-worth getting a real quote from TDK/a distributor before committing to it
-over the DFRobot module.
+battery life, but has a shorter usable range (CH101: ~1.2 m) than a deep
+dumpster or roll-off container might need. Not priced here: no single-unit
+distributor listing with a direct price was found. Worth getting a real
+quote from TDK or a distributor before choosing it over the DFRobot module.
 Source: [Mouser — CH101](https://www.mouser.com/en/new/tdk/tdk-ch101-distance-sensors), checked 2026-08-18.
 
 ## LoRa radio/MCU module
 
 **RAK3172-8-SM-NI (DigiKey)** — STM32WLE5-based, integrates the MCU and the
-LoRa radio in one SiP (no separate SX1276 + microcontroller to source and
-lay out) — the realistic choice for a 2-person team building an actual
-product rather than a discrete-component design needing its own RF
-certification work.
+LoRa radio in one SiP (no separate SX1276 and microcontroller to source and
+lay out). The realistic choice for a small team building an actual product,
+rather than a discrete-component design that needs its own RF certification
+work.
 
 | Qty | Unit price |
 | --- | --- |
@@ -57,46 +58,43 @@ certification work.
 
 Source: [DigiKey product page](https://www.digikey.com/en/products/detail/rakwireless-technology-limited/RAK3172-8-SM-NI/17138049), checked 2026-08-18.
 
-This is the line item where volume matters most for the pitch's economics —
-at pilot scale (tens of units) it's ~$9; at hundreds of units it drops
-below $7.
+This is the line item where volume matters most: at pilot scale (tens of
+units) it's about $9; at hundreds of units it drops below $7.
 
 ## Battery — Li-SOCl₂, 5+ year rated life
 
-Two real options at different capacity/size/cost points; the brief specified
-"5+ year rated life" without a target reporting load, so both are listed
-rather than picking one arbitrarily:
+Two real options at different capacity, size and cost points. The target is
+a 5+ year rated life, and which cell meets it depends on the reporting load,
+so both are listed rather than picking one arbitrarily:
 
-**Tadiran TL-5903/T** (AA size, 3.6V, 2.4Ah) — $9.30 (qty 1), down to $5.19
-at 1,035 units.
+**Tadiran TL-5903/T** (AA size, 3.6 V, 2.4 Ah) — $9.30 (qty 1), down to
+$5.19 at 1,035 units.
 Source: [DigiKey product page](https://www.digikey.com/en/products/detail/tadiran-batteries/TL-5903-T/512518), checked 2026-08-18.
 
-**Tadiran TL-5930/S** (D size, 3.6V, 19Ah) — $25.11 (qty 1), down to $16.02
-at 260 units.
+**Tadiran TL-5930/S** (D size, 3.6 V, 19 Ah) — $25.11 (qty 1), down to
+$16.02 at 260 units.
 Source: [DigiKey product page](https://www.digikey.com/en/products/detail/tadiran-batteries/TL-5930-S/512523), checked 2026-08-18.
 
-The AA cell is cheaper and smaller (fits the enclosure below more easily)
-but has roughly 8x less capacity than the D cell. Whether AA clears "5+
-years" depends on the actual power draw of a 30-minute LoRaWAN report cycle
-plus the ultrasonic sensor's active-measurement current — that's a real
-power-budget calculation against the specific sensor/radio pairing above,
-not something to estimate without real current-draw numbers from a
-prototype. Flagging as a decision that needs an actual measured power
-budget, not a placeholder guess.
+The AA cell is cheaper and smaller (it fits the enclosure below more easily)
+but has roughly 8× less capacity than the D cell. Whether AA clears 5 years
+depends on the actual power draw of a 30-minute LoRaWAN report cycle plus
+the ultrasonic sensor's active-measurement current: a power-budget
+calculation for this specific sensor and radio pairing, which needs measured
+current-draw numbers from the prototype rather than an estimate. This is an
+open decision until that measurement is done.
 
 ## Enclosure
 
-**Hammond 1591XXCSFLBK** — $7.32 (qty 1). 121mm × 67mm × 42mm (4.78" ×
-2.64" × 1.64"), polycarbonate, flanged with a gasketed cover.
+**Hammond 1591XXCSFLBK** — $7.32 (qty 1). 121 mm × 67 mm × 42 mm (4.78" ×
+2.64" × 1.64"), polycarbonate, flanged, with a gasketed cover.
 Source: [DigiKey product page](https://www.digikey.com/en/products/detail/hammond-manufacturing/1591XXCSFLBK/2357879), checked 2026-08-18.
 
-**Correction to what a first search summary reported**: this is rated
-**IP54** (dust-protected, splash-resistant), not IP65 — verified directly
-against the DigiKey listing rather than trusting the first search result,
-which got the rating wrong. IP54 is very likely adequate for the stated
-target sites (indoor bins at malls, universities, venues, hospitals) but
-would **not** be enough for an outdoor-mounted bin exposed to driving rain —
-worth revisiting if any pilot site wants outdoor placement.
+**Rating: IP54** (dust-protected, splash-resistant), verified against the
+DigiKey listing (some search summaries give it as IP65; the listing says
+IP54). IP54 is very likely adequate for the target sites (indoor bins at
+malls, universities, venues and hospitals) but would **not** be enough for
+an outdoor bin exposed to driving rain — to revisit if a pilot site wants
+outdoor placement.
 
 ---
 
@@ -104,31 +102,37 @@ worth revisiting if any pilot site wants outdoor placement.
 
 | Component | Qty-1 price | ~Qty-100+ price |
 | --- | --- | --- |
-| Ultrasonic sensor (DFRobot A02YYUW) | $17.88 | not found at volume in this search |
+| Ultrasonic sensor (DFRobot A02YYUW) | $17.88 | not found at volume |
 | LoRa module (RAK3172-8-SM-NI) | $10.27 | $7.80 (qty 100) |
 | Battery — AA option (Tadiran TL-5903/T) | $9.30 | $6.14 (qty 135) |
-| Enclosure (Hammond 1591XXCSFLBK) | $7.32 | not found at volume in this search |
+| Enclosure (Hammond 1591XXCSFLBK) | $7.32 | not found at volume |
 | **Total (AA battery)** | **$44.77** | — |
 | Battery — D option (Tadiran TL-5930/S) | $25.11 | $17.07 (qty 100) |
 | **Total (D battery)** | **$60.58** | — |
 
-Against the $100/sensor one-time price point in the pitch materials, that's
-roughly **$39–55 of gross margin per unit at single-piece component
-pricing**, before PCB, assembly, antenna, connectors, and labor — all real
-costs that will eat into that number and aren't priced here. The margin
-should improve at pilot-to-production volume (the RAK3172 and battery
-figures above show 15–33% price drops by a few hundred units), but this
-table is not a substitute for a real quote once a schematic and assembly
-plan exist. Treat "$39–55 gross margin" as the ceiling from parts cost
-alone, not the actual unit margin.
+Against the $100 one-time price per sensor, that's roughly **$39–55 of
+gross margin per unit at single-piece component pricing**, before PCB,
+assembly, antenna, connectors and labour — all real costs that will eat into
+that number and aren't priced here. (Both figures are taken as USD; if the
+$100 price is quoted in Canadian dollars, convert it before comparing.) The
+margin should improve with volume (the RAK3172 and battery figures above
+drop 15–33% by a few hundred units), but this table is not a substitute for
+a real quote once a schematic and assembly plan exist. Treat "$39–55 gross
+margin" as the ceiling from parts cost alone, not the actual unit margin.
 
-## What this doesn't cover (be aware before quoting these numbers externally)
+On the recurring side there is no cellular data plan per sensor, since
+readings travel over LoRaWAN. Network costs aren't zero, though: see the
+LoRaWAN line in the list below.
 
-- PCB fabrication and assembly (JLCPCB/PCBWay-style small-batch pricing
-  would be the next thing to source, once a schematic exists to price against)
-- Antenna (LoRa + possibly BLE/WiFi for provisioning)
+## What this doesn't cover (read before quoting these numbers externally)
+
+- PCB fabrication and assembly (JLCPCB/PCBWay-style small-batch pricing is
+  the next thing to source, once a schematic exists to price against)
+- Antenna (LoRa, plus possibly BLE/Wi-Fi for provisioning)
 - Passives, connectors, mounting hardware
-- Labor/assembly time
-- Certification (FCC/IC for a Canadian company selling into Canadian
-  facilities — likely needed before any commercial sale, not researched
-  tonight, out of scope for a BOM pricing pass)
+- Labour and assembly time
+- LoRaWAN network costs: a gateway for any site without coverage, and a
+  paid network-server plan if a deployment outgrows The Things Network's
+  free community tier
+- Certification (ISED Canada / FCC for selling into Canadian facilities —
+  likely needed before any commercial sale; not yet researched)

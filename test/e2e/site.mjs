@@ -5,11 +5,12 @@
 // Run with `npm run test:site` (builds the demo first). Your site.config.js is
 // left alone and ad-website/dist/ isn't touched.
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { launchBrowser, serveStatic } from './helpers.mjs'
+import { launchBrowser, parseHeadersFile, serveStatic } from './helpers.mjs'
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const siteDir = path.join(root, 'ad-website')
@@ -18,9 +19,9 @@ if (!existsSync(path.join(siteDir, 'public', 'demo', 'index.html'))) {
   process.exit(1)
 }
 
-const SITE_URL = 'https://binsight.test'
-const SITE_EMAIL = 'pilots@binsight.test'
-const workDir = mkdtempSync(path.join(tmpdir(), 'binsight-site-'))
+const SITE_URL = 'https://binlet.test'
+const SITE_EMAIL = 'pilots@binlet.test'
+const workDir = mkdtempSync(path.join(tmpdir(), 'binlet-site-'))
 const out = path.join(workDir, 'dist')
 const shots = path.join(workDir, 'screenshots')
 mkdirSync(shots)
@@ -44,8 +45,8 @@ const refused = build({ SITE_URL: 'not a domain', SITE_EMAIL: 'nobody' })
 check('build refuses a bad domain and email', refused.status !== 0 && /site\.config\.js/.test(refused.stderr + refused.stdout))
 
 // With a dashboard address, "Sign in" links to it (menu and footer).
-const withApp = build({ SITE_URL, SITE_EMAIL, SITE_APP_URL: 'https://app.binsight.test' })
-const appLinks = withApp.status === 0 ? readFileSync(path.join(out, 'index.html'), 'utf8').match(/<a [^>]*href="https:\/\/app\.binsight\.test"[^>]*>Sign in<\/a>/g) : null
+const withApp = build({ SITE_URL, SITE_EMAIL, SITE_APP_URL: 'https://app.binlet.test' })
+const appLinks = withApp.status === 0 ? readFileSync(path.join(out, 'index.html'), 'utf8').match(/<a [^>]*href="https:\/\/app\.binlet\.test"[^>]*>Sign in<\/a>/g) : null
 check('"Sign in" links to the dashboard when there is one', appLinks?.length === 2, `${appLinks?.length ?? 0} links`)
 
 const built = build({ SITE_URL, SITE_EMAIL, SITE_APP_URL: '' })
@@ -65,6 +66,35 @@ check('robots.txt and sitemap.xml point at the domain',
 check('demo and link-preview image shipped', existsSync(path.join(out, 'demo', 'index.html')) && existsSync(path.join(out, 'og.jpg')))
 check('the headline typeface is preloaded', /<link rel="preload" href="\/assets\/host-grotesk-latin-wght-normal-[\w-]+\.woff2" as="font"/.test(html))
 
+// --- the investors page
+const investorsHtml = readFileSync(path.join(out, 'investors', 'index.html'), 'utf8')
+check('investors page built, no placeholders left', !/%SITE_|%YEAR%/.test(investorsHtml))
+check('investors page: canonical, contact and links to the research',
+  investorsHtml.includes(`<link rel="canonical" href="${SITE_URL}/investors/"`) &&
+  investorsHtml.includes(`mailto:${SITE_EMAIL}`) &&
+  /href="https:\/\/github\.com\/[^"]+\/blob\/main\/Financials\/unit-economics\.md"/.test(investorsHtml))
+check('sitemap lists the investors page', readFileSync(path.join(out, 'sitemap.xml'), 'utf8').includes(`<loc>${SITE_URL}/investors/</loc>`))
+
+// --- security headers for the static host (_headers, read by Netlify and Cloudflare Pages)
+const headerRules = parseHeadersFile(readFileSync(path.join(out, '_headers'), 'utf8'))
+const siteHeaders = headerRules.find((rule) => rule.pattern === '/*')?.headers ?? {}
+const csp = siteHeaders['Content-Security-Policy'] ?? ''
+const scriptSrc = /script-src[^;]*/.exec(csp)?.[0] ?? ''
+const inlineHashes = [html, investorsHtml, notFoundHtml].flatMap((page) =>
+  [...page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
+    .filter(([, attrs, body]) => !/\bsrc=/.test(attrs) && body.trim())
+    .map(([, , body]) => `'sha256-${createHash('sha256').update(body).digest('base64')}'`))
+check('_headers: scripts only from the site, each inline one allowed by its hash',
+  inlineHashes.length > 0 && scriptSrc.startsWith("script-src 'self'") && !scriptSrc.includes('unsafe') &&
+  inlineHashes.every((hash) => scriptSrc.includes(hash)), scriptSrc)
+check('_headers: no framing by other sites, nosniff, HSTS',
+  /frame-ancestors 'self'/.test(csp) && /object-src 'none'/.test(csp) &&
+  siteHeaders['X-Content-Type-Options'] === 'nosniff' && /^max-age=\d+/.test(siteHeaders['Strict-Transport-Security'] ?? ''))
+check('pilot form fields have length limits',
+  ['f-name', 'f-org', 'f-email', 'f-message'].every((id) => new RegExp(`id="${id}"[^>]*maxlength="\\d+"`).test(html)))
+
+// Served with those headers: every page below runs under the real policy, and
+// anything it blocks shows up as a console error at the end.
 const site = await serveStatic(out)
 const browser = await launchBrowser()
 const problems = []
@@ -94,7 +124,7 @@ try {
   watch(desktop, 'desktop')
   await desktop.goto(`${site.url}/`)
   await desktop.waitForTimeout(1500)
-  check('landing page title', /BinSight/.test(await desktop.title()))
+  check('landing page title', /Binlet/.test(await desktop.title()))
   check('headline visible', await desktop.locator('h1').isVisible())
   check('no sideways scrolling at 1440px', (await desktop.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0)
   const brokenAnchors = await desktop.evaluate(() =>
@@ -187,6 +217,31 @@ try {
   await desktop.waitForTimeout(600)
   check('a question opens and closes', opened && !(await question.evaluate((d) => d.open)))
 
+  // --- the investors page
+  check('the landing page links to the investors page (menu, about, footer)', (await desktop.locator('a[href="/investors/"]').count()) === 3)
+  const ir = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  watch(ir, 'investors')
+  const irResponse = await ir.goto(`${site.url}/investors/`)
+  check('pages are served with the security headers', /frame-ancestors 'self'/.test(irResponse.headers()['content-security-policy'] ?? ''))
+  check('investors page title and headline', /Investors/.test(await ir.title()) && (await ir.locator('h1').isVisible()))
+  await scrollThrough(ir)
+  await ir.waitForTimeout(1200)
+  const irShown = await ir.evaluate(() => ({
+    hidden: [...document.querySelectorAll('[data-intro], [data-split], [data-reveal]')].filter((el) => getComputedStyle(el).opacity !== '1').length,
+    sideways: document.documentElement.scrollWidth - innerWidth,
+  }))
+  check('investors page: everything arrives, nothing scrolls sideways', irShown.hidden === 0 && irShown.sideways <= 0, JSON.stringify(irShown))
+  await ir.screenshot({ path: path.join(shots, 'investors-full.png'), fullPage: true })
+  await ir.close()
+  const irPhone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  watch(irPhone, 'investors-mobile')
+  await irPhone.goto(`${site.url}/investors/`)
+  await irPhone.waitForTimeout(1000)
+  check('investors page: no sideways scrolling on a phone', (await irPhone.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0)
+  await scrollThrough(irPhone)
+  await irPhone.screenshot({ path: path.join(shots, 'investors-mobile-full.png'), fullPage: true })
+  await irPhone.close()
+
   // --- phone
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   watch(mobile, 'mobile')
@@ -209,16 +264,22 @@ try {
   await full.locator('.demo-bar').waitFor({ timeout: 10000 })
   check('full-screen demo says it is a demo', /Live demo/.test(await full.locator('.demo-bar').textContent()))
   check('demo links back to the site', (await full.locator('.demo-bar a', { hasText: 'Back to site' }).getAttribute('href')) === '/')
-  await full.click('button[title="Map"]')
+  await full.click('.nav-item[title="Map"]')
   await full.locator('.bin-pin').first().waitFor({ timeout: 10000 })
   check('demo map shows the bins', (await full.locator('.bin-pin').count()) >= 10)
-  await full.click('button[title="Dashboard"]')
+  check('each demo page has its own address (in the #, since the demo is static files)', new URL(full.url()).hash === '#/map', full.url())
+  await full.click('.nav-item[title="Dashboard"]')
   await full.locator('text=Food court east').first().click()
   await full.locator('.recharts-surface').waitFor({ timeout: 10000 })
-  check('demo bin history chart draws', await full.locator('.recharts-surface').isVisible())
+  check("a demo bin opens on its own page, with its history chart", /^#\/bins\//.test(new URL(full.url()).hash) && (await full.locator('.recharts-surface').isVisible()))
   check('the demo bar stays usable with a bin open',
     await full.locator('.demo-bar button', { hasText: 'Reset' }).click({ timeout: 3000 }).then(() => true, () => false))
-  await full.keyboard.press('Escape')
+  await full.reload()
+  await full.locator('.recharts-surface').waitFor({ timeout: 10000 }).catch(() => {})
+  check("a demo bin's page survives a reload", await full.locator('.recharts-surface').isVisible())
+  await full.goBack()
+  await full.locator('.bin-card').first().waitFor({ timeout: 10000 }).catch(() => {})
+  check('Back returns to the demo dashboard', (await full.locator('.bin-card').count()) > 0)
   await full.click('.nav-item:has-text("Crew worklist")')
   await full.locator('.work-row').first().waitFor()
   check('worklist route survives a reload', await full.reload().then(() => full.locator('.work-row').first().waitFor({ timeout: 10000 })).then(() => true, () => false))
@@ -232,9 +293,9 @@ try {
   await flaky.route(/MapView-[^/]*\.js$/, (route) => route.abort())
   await flaky.goto(`${site.url}/demo/`)
   await flaky.locator('.bin-card').first().waitFor({ timeout: 10000 })
-  await flaky.click('button[title="Map"]')
+  await flaky.click('.nav-item[title="Map"]')
   const mapFailed = await flaky.locator('[role=alert]', { hasText: "The map didn't load" }).waitFor({ timeout: 5000 }).then(() => true, () => false)
-  await flaky.click('button[title="Dashboard"]')
+  await flaky.click('.nav-item[title="Dashboard"]')
   check('a map that fails to load says so, and the rest still works', mapFailed && (await flaky.locator('.bin-card').count()) > 0)
   await flaky.close()
 

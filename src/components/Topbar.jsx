@@ -11,7 +11,7 @@ function Kpi({ label, value, tone }) {
   )
 }
 
-export default function Topbar({ title, subtitle, bins, onAdd, onSimulate }) {
+export default function Topbar({ title, subtitle, headingRef, bins, onAdd, onSimulate }) {
   const online = bins.filter((b) => b.status !== 'offline')
   // Same rule as the crew worklist and the route, so this number is the length
   // of the list the crew actually sees.
@@ -24,8 +24,12 @@ export default function Topbar({ title, subtitle, bins, onAdd, onSimulate }) {
   return (
     <header className="topbar">
       <div className="topbar-title">
-        <h1>{title}</h1>
-        <span className="topbar-subtitle">{subtitle}</span>
+        {/* Focused when the page changes (App.jsx), so a screen reader says
+            which page it landed on. Not a control, so no tab stop. */}
+        <h1 id="page-title" ref={headingRef} tabIndex={-1}>
+          {title}
+        </h1>
+        {subtitle && <span className="topbar-subtitle">{subtitle}</span>}
       </div>
       <div className="kpis">
         <Kpi label="Bins" value={bins.length} />

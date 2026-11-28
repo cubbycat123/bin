@@ -46,9 +46,17 @@ function riseLines(element, vars) {
 
 /* --------------------------------------------------------------- hero ---- */
 
+// Pages without the photo hero (the investors page): what's at the top comes
+// up in order, once.
+function pageIntro() {
+  const items = gsap.utils.toArray('[data-intro]')
+  if (!items.length) return
+  gsap.fromTo(items, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 1.2, ease: EASE, stagger: 0.08, clearProps: 'transform' })
+}
+
 function intro() {
   const hero = document.querySelector('.hero-card')
-  if (!hero) return
+  if (!hero) return pageIntro()
   const $ = (selector) => hero.querySelector(selector)
   const media = $('.hero-media')
   const h1 = $('h1')

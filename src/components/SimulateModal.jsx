@@ -22,7 +22,8 @@ export default function SimulateModal({ onClose, onCreate }) {
 
   const submit = (event) => {
     event.preventDefault()
-    const amount = Number(count)
+    if (saving) return
+    const amount = String(count).trim() === '' ? NaN : Number(count)
     if (!Number.isInteger(amount) || amount < 1 || amount > 50) {
       setError('Choose a whole number from 1 to 50.')
       return
@@ -43,15 +44,18 @@ export default function SimulateModal({ onClose, onCreate }) {
           <h2 id="simulate-title">Simulate bins</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><IconX /></button>
         </header>
-        <form className="modal-form" onSubmit={submit}>
+        {/* noValidate: the message below says what's wrong, the same way in
+            every browser, instead of each browser's own pop-up bubble. */}
+        <form className="modal-form" onSubmit={submit} noValidate>
           <p>Choose how many demo bins to add. {COPY.pace}</p>
           <label>
             Number of bins
-            <input autoFocus type="number" min="1" max="50" step="1" required value={count}
+            <input autoFocus type="number" inputMode="numeric" min="1" max="50" step="1" required value={count}
+              aria-invalid={error ? true : undefined} aria-describedby={error ? 'simulate-error' : undefined}
               onChange={(event) => setCount(event.target.value)} />
           </label>
           <p>{COPY.where}</p>
-          {error && <p className="modal-error" role="alert">{error}</p>}
+          {error && <p className="modal-error" role="alert" id="simulate-error">{error}</p>}
           <div className="modal-actions">
             <button type="button" className="btn btn--ghost" onClick={onClose}>Cancel</button>
             <button type="submit" className="btn btn--primary" disabled={saving}>

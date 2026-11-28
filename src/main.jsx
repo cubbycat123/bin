@@ -9,48 +9,22 @@ import ErrorBoundary from './components/ErrorBoundary'
 import { Logo } from './icons'
 import { dataSource } from './dataSource'
 import { IS_DEMO } from './demo/isDemo'
+import { useRoute } from './router'
 
 // The website's demo build says it's a demo, in a bar along the top.
 const DemoBar = IS_DEMO ? lazy(() => import('./demo/DemoBar')) : null
 
-// Tiny client-side router: '/worklist' (or '#/worklist') is the crew view,
-// everything else is the dashboard. pushState navigation keeps the page —
-// and therefore the one open WebSocket and its bin cache — alive across view
-// switches, so both views always show the same bins without reconnecting.
-// The demo is static files under /demo/, where only the hash form survives a
-// reload.
-const HOME = import.meta.env.BASE_URL
-const WORKLIST = IS_DEMO ? `${HOME}#/worklist` : '/worklist'
-
-function getRoute() {
-  const path = window.location.pathname.replace(/\/+$/, '')
-  if (path.endsWith('/worklist') || window.location.hash === '#/worklist') return 'worklist'
-  return 'dashboard'
-}
-
 function Root() {
-  const [route, setRoute] = useState(getRoute)
-  // Gates both views behind the dashboard login (see src/components/Login.jsx
-  // and server/session.js) rather than each of App/Worklist checking this
-  // itself — one auth boundary above the router, not two copies of it.
+  // Each screen has its own address (see src/router.jsx). Changing page keeps
+  // this document, and with it the one open WebSocket and its bin cache, so
+  // every page shows the same bins without reconnecting.
+  const route = useRoute()
+  // Gates every page behind the sign-in (see src/components/Login.jsx and
+  // server/session.js) rather than each page checking this itself: one auth
+  // boundary above the pages, not one copy per page.
   const [status, setStatus] = useState(() => dataSource.getStatus())
 
-  useEffect(() => {
-    const onNav = () => setRoute(getRoute())
-    window.addEventListener('popstate', onNav)
-    window.addEventListener('hashchange', onNav)
-    return () => {
-      window.removeEventListener('popstate', onNav)
-      window.removeEventListener('hashchange', onNav)
-    }
-  }, [])
-
   useEffect(() => dataSource.subscribeStatus(setStatus), [])
-
-  const navigate = (path) => {
-    window.history.pushState({}, '', path)
-    setRoute(getRoute())
-  }
 
   const view =
     status.connection === 'unauthorized' ? (
@@ -61,13 +35,13 @@ function Root() {
       // enforces the roles regardless; this only decides which screens to offer.)
       <Waiting offline={status.connection === 'offline'} />
     ) : status.role === 'crew' ? (
-      // Crew logins get the worklist and nothing else: no way back to a
-      // dashboard whose buttons the server would refuse anyway.
-      <Worklist />
-    ) : route === 'worklist' ? (
-      <Worklist onBack={() => navigate(HOME)} />
+      // Crew logins get the worklist and nothing else, at any address: no way
+      // into a dashboard whose buttons the server would refuse anyway.
+      <Worklist user={status.user} />
+    ) : route.page === 'worklist' ? (
+      <Worklist user={status.user} canGoBack />
     ) : (
-      <App onOpenWorklist={() => navigate(WORKLIST)} />
+      <App route={route} />
     )
   // A screen that fails to render shows a way out instead of a blank page.
   const screen = <ErrorBoundary fullPage>{view}</ErrorBoundary>

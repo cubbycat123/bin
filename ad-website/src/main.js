@@ -62,7 +62,7 @@ function joinSimulation() {
   if (!board || typeof SharedWorker === 'undefined') return
   let worker
   try {
-    worker = new SharedWorker('/demo/assets/worker.js', { type: 'module', name: 'binsight-demo' })
+    worker = new SharedWorker('/demo/assets/worker.js', { type: 'module', name: 'binlet-demo' })
   } catch {
     return
   }

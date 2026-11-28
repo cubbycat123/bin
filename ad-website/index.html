@@ -50,6 +50,7 @@
       <a href="#demo">Demo</a>
       <a href="#pricing">Pricing</a>
       <a href="#faq">Questions</a>
+      <a href="/investors/">Investors</a>
     </nav>
     <div class="nav-end">
       <!-- if:app --><a class="nav-signin" href="%SITE_APP_URL%">Sign in</a><!-- /if:app -->
@@ -302,6 +303,36 @@
       </div>
     </section>
 
+    <!-- The sensor: drawings of the unit that goes under the lid. The SVG is
+         built in src/sensor.js and dropped in here at build time. -->
+    <section class="sensor wrap" id="sensor" aria-labelledby="sensor-title">
+      <div class="split-head">
+        <div>
+          <p class="label" data-reveal>The sensor</p>
+          <h2 id="sensor-title" data-split>One sealed box under the lid.</h2>
+        </div>
+        <p data-reveal>Nothing is wired at the bin. A gasketed polycarbonate shell bolts to the underside of the lid, an ultrasonic probe looks down at the rubbish, and a lithium cell runs the radio.</p>
+      </div>
+
+      <div class="sensor-main">
+        <figure class="sensor-stage" data-reveal>
+          <!-- build:sensor-hero -->
+          <figcaption>Seen from below — the angle the bin sees it from.</figcaption>
+        </figure>
+        <dl class="sensor-specs" data-reveal>
+          <div><dt>Shell</dt><dd>121 × 67 × 42 mm, polycarbonate, gasketed</dd></div>
+          <div><dt>Measurement</dt><dd>Ultrasonic, 3 cm to 4.5 m, sealed probe</dd></div>
+          <div><dt>Radio</dt><dd>LoRaWAN, one reading every 30 minutes</dd></div>
+          <div><dt>Power</dt><dd>One 3.6 V lithium D cell, swappable</dd></div>
+          <div><dt>Mounting</dt><dd>Four bolts through the flanges into the lid</dd></div>
+        </dl>
+      </div>
+
+      <ol class="sensor-faces" data-reveal><!-- build:sensor-faces --></ol>
+
+      <p class="sensor-note" data-reveal>Drawings, not photographs. The shell is an off-the-shelf enclosure and every part inside it is chosen and priced; these show the shape, not a finished production unit. The working prototype measures with a laser distance sensor for now; the ultrasonic probe drawn here is the production part.</p>
+    </section>
+
     <!-- Pricing: two prices and an estimate. -->
     <section class="pricing wrap" id="pricing" aria-labelledby="pricing-title">
       <div class="split-head">
@@ -342,18 +373,20 @@
       <div class="about-card" data-reveal>
         <div>
           <p class="label">Who's behind it</p>
-          <h2 id="about-title" data-split>Two students, one working prototype, no customers yet.</h2>
+          <h2 id="about-title" data-split>Built by one founder, and straight about where it stands.</h2>
         </div>
         <div class="about-text">
           <p>
-            %SITE_NAME% is built by two Grade 11 students in Mississauga, Ontario. We have a real,
-            working hardware prototype, not a mock-up, and the software you can try above.
+            I'm Tony, a Grade 12 student in Vaughan, Ontario, and I build %SITE_NAME% on my own: the
+            sensor prototype, the software you can try above, and this site. The prototype is real
+            hardware, not a mock-up.
           </p>
           <p>
-            We don't have paying customers yet. We're offering free 30-day pilots to Canadian
-            universities, malls, venues and hospitals, and we'd rather you hear that from us than
-            find out later.
+            %SITE_NAME% doesn't have paying customers yet. I'm offering free 30-day pilots to
+            Canadian universities, malls, venues and hospitals, and I'd rather you hear that from me
+            than find out later.
           </p>
+          <p><a class="about-link" href="/investors/">Company overview for investors <span aria-hidden="true">→</span></a></p>
         </div>
       </div>
     </section>
@@ -412,15 +445,15 @@
         <form class="pilot-form" id="pilot-form" novalidate>
           <div class="field">
             <label for="f-name">Your name</label>
-            <input id="f-name" name="name" autocomplete="name" required />
+            <input id="f-name" name="name" autocomplete="name" maxlength="100" required />
           </div>
           <div class="field">
             <label for="f-org">Organization</label>
-            <input id="f-org" name="organization" autocomplete="organization" required />
+            <input id="f-org" name="organization" autocomplete="organization" maxlength="150" required />
           </div>
           <div class="field">
             <label for="f-email">Email</label>
-            <input id="f-email" name="email" type="email" autocomplete="email" required />
+            <input id="f-email" name="email" type="email" autocomplete="email" maxlength="254" required />
           </div>
           <div class="field">
             <label for="f-type">Type of site</label>
@@ -435,7 +468,7 @@
           </div>
           <div class="field field--wide">
             <label for="f-message">Anything we should know? <span class="optional">(optional)</span></label>
-            <textarea id="f-message" name="message" rows="3" placeholder="Roughly how many bins, what kind, who empties them"></textarea>
+            <textarea id="f-message" name="message" rows="3" maxlength="1000" placeholder="Roughly how many bins, what kind, who empties them"></textarea>
           </div>
           <div class="field--wide form-end">
             <button class="pill pill-dark" type="submit">Write the request <span class="pill-icon" aria-hidden="true">↗</span></button>
@@ -449,13 +482,15 @@
   <footer class="footer wrap">
     <div class="footer-card">
       <div class="footer-top">
-        <p class="footer-note">Fill-level sensors for facility waste bins.<br />Mississauga, Ontario.</p>
+        <p class="footer-note">Fill-level sensors for facility waste bins.<br />Vaughan, Ontario.</p>
         <nav class="footer-links" aria-label="Footer">
           <a href="#how">How it works</a>
           <a href="/demo/">Live demo</a>
           <a href="#pricing">Pricing</a>
           <a href="#faq">Questions</a>
           <a href="#pilot">Request a pilot</a>
+          <a href="/investors/">Investors</a>
+          <a href="%SITE_REPO_URL%">GitHub</a>
           <!-- if:app --><a href="%SITE_APP_URL%">Sign in</a><!-- /if:app -->
         </nav>
       </div>

@@ -1,12 +1,17 @@
-import { useState } from 'react'
 import { StatusPill } from './bits'
 import { IconTruck } from '../icons'
 import { COLLECTION_THRESHOLD, DEPOT } from '../config'
 import { needsCollection } from '../status'
 import { nearestNeighbourOrder, haversineKm, cx } from '../utils'
+import { Link, navigate, withQuery } from '../router'
+import { binPath } from '../pages'
 
-export default function RoutePanel({ bins, onSelect }) {
-  const [mode, setMode] = useState('fill')
+export default function RoutePanel({ bins, query }) {
+  // In the address (/route?order=distance), so it survives a visit to a stop's
+  // page and back.
+  const mode = query.get('order') === 'distance' ? 'distance' : 'fill'
+  const setMode = (next) =>
+    navigate(withQuery('/route', { order: next === 'fill' ? null : next }), { replace: true })
 
   const stops = bins.filter(needsCollection)
   const ordered =
@@ -42,11 +47,15 @@ export default function RoutePanel({ bins, onSelect }) {
             est. {estLiters.toLocaleString()} L collected
           </span>
         </div>
-        <div className="seg-control">
-          <button className={cx('seg', mode === 'fill' && 'seg--active')} onClick={() => setMode('fill')}>
+        <div className="seg-control" role="group" aria-label="Order stops by">
+          <button className={cx('seg', mode === 'fill' && 'seg--active')} aria-pressed={mode === 'fill'} onClick={() => setMode('fill')}>
             Fullest first
           </button>
-          <button className={cx('seg', mode === 'distance' && 'seg--active')} onClick={() => setMode('distance')}>
+          <button
+            className={cx('seg', mode === 'distance' && 'seg--active')}
+            aria-pressed={mode === 'distance'}
+            onClick={() => setMode('distance')}
+          >
             Shortest path
           </button>
         </div>
@@ -58,7 +67,7 @@ export default function RoutePanel({ bins, onSelect }) {
         <ol className="route-list">
           {ordered.map((bin, i) => (
             <li key={bin.id}>
-              <button className="route-stop" onClick={() => onSelect(bin.id)}>
+              <Link className="route-stop" to={binPath(bin.id)}>
                 <span className={cx('stop-num', `bg--${bin.status}`)}>{i + 1}</span>
                 <span className="stop-info">
                   <span className="bin-name">
@@ -74,7 +83,7 @@ export default function RoutePanel({ bins, onSelect }) {
                   <small>{Math.round((bin.fillPercentage / 100) * bin.capacityLiters).toLocaleString()} L</small>
                 </span>
                 <StatusPill status={bin.status} />
-              </button>
+              </Link>
             </li>
           ))}
         </ol>

@@ -30,13 +30,36 @@ const listeners = new Set()
 // from the server (GET /api/session, or the login response).
 // `simulation`: whether this server allows demo bins (off by default in
 // production), so the page only offers the button where it works.
-let status = { connection: 'connecting', loaded: false, role: null, offlineSince: null, simulation: false }
+// `user`: who signed in ({ email, name, via }), or null for a password login.
+// `transport`: 'websocket', or 'polling' on a network that blocks the live
+// connection (see startPolling).
+let status = {
+  connection: 'connecting',
+  loaded: false,
+  role: null,
+  user: null,
+  offlineSince: null,
+  simulation: false,
+  transport: 'websocket',
+}
 const statusListeners = new Set()
 
 let socket = null
 let reconnectTimer = null
 let reconnectDelay = 1000
 let started = false
+
+// Some networks block WebSockets while ordinary requests go through: company
+// proxies, some school, hotel and hospital WiFi, a few antivirus products. The
+// dashboard used to sit on "disconnected" there forever although the server
+// was fine. After the socket fails to open this many times in a row while the
+// server answers normal requests, the page asks for the bins every
+// POLL_MS instead, and keeps trying the socket now and then in the background.
+const WS_FAILURES_BEFORE_POLLING = 2
+const POLL_MS = 15 * 1000
+const WS_RETRY_WHILE_POLLING_MS = 60 * 1000
+let wsFailures = 0
+let pollTimer = null
 // Once the socket has spoken, it's the authority: a slower initial fetch must
 // not overwrite a delta that already arrived.
 let socketHasSpoken = false
@@ -65,10 +88,34 @@ function mergeBin(bin) {
 
 function connect() {
   const proto = window.location.protocol === 'https:' ? 'wss' : 'ws'
-  socket = new WebSocket(`${proto}://${window.location.host}/ws`)
+  let ws
+  try {
+    ws = new WebSocket(`${proto}://${window.location.host}/ws`)
+  } catch {
+    // Some browsers throw outright where WebSockets are switched off by
+    // policy. That won't change on a retry, so go straight to polling.
+    wsFailures = Math.max(wsFailures + 1, WS_FAILURES_BEFORE_POLLING)
+    if (!unauthorized) checkSession()
+    clearTimeout(reconnectTimer)
+    reconnectTimer = setTimeout(connect, WS_RETRY_WHILE_POLLING_MS)
+    return
+  }
+  socket = ws
+  let opened = false
+  // Every handler checks it still belongs to the current socket. A socket from
+  // before a re-login (still mid-handshake when the new one was opened) used to
+  // close late, mark the feed "disconnected" and start a second reconnect loop
+  // next to the live one.
+  const current = () => ws === socket
 
-  socket.onmessage = (event) => {
-    const msg = JSON.parse(event.data)
+  ws.onmessage = (event) => {
+    if (!current()) return
+    let msg
+    try {
+      msg = JSON.parse(event.data)
+    } catch {
+      return
+    }
     socketHasSpoken = true
 
     if (msg.type === 'bins') {
@@ -83,32 +130,70 @@ function connect() {
     }
   }
 
-  socket.onopen = () => {
+  ws.onopen = () => {
+    if (!current()) return ws.close()
+    opened = true
+    wsFailures = 0
     reconnectDelay = 1000
-    setStatus({ connection: 'live', offlineSince: null })
+    stopPolling()
+    setStatus({ connection: 'live', offlineSince: null, transport: 'websocket' })
     // The first session check may have failed while the server was down.
     if (!status.role) checkSession()
   }
 
-  socket.onclose = () => {
+  ws.onclose = () => {
+    if (!current()) return
+    if (!opened) wsFailures++
     // A missing/expired session cookie fails the handshake itself — the
     // browser's WebSocket API has no way to expose *why* an upgrade failed,
     // it just looks like a closed connection, identical to the backend being
-    // down. loadInitial()'s plain fetch() is what actually detects "not
-    // logged in" via a real 401 response; this only avoids hammering a
-    // socket that's going to keep failing the same way once that's known.
-    if (!unauthorized) {
+    // down. A plain fetch() is what actually detects "not logged in" via a
+    // real 401 response; this only avoids hammering a socket that's going to
+    // keep failing the same way once that's known.
+    if (!unauthorized && !pollTimer) {
       // offlineSince: when the data on screen stopped being live. Kept from
       // the first failure, not reset by each failed reconnect attempt.
       setStatus({ connection: 'offline', offlineSince: status.offlineSince ?? Date.now() })
       checkSession()
     }
     clearTimeout(reconnectTimer)
-    reconnectTimer = setTimeout(connect, unauthorized ? 15000 : reconnectDelay)
+    reconnectTimer = setTimeout(connect, unauthorized ? 15000 : pollTimer ? WS_RETRY_WHILE_POLLING_MS : reconnectDelay)
     reconnectDelay = Math.min(reconnectDelay * 2, 15000)
   }
 
-  socket.onerror = () => socket.close()
+  ws.onerror = () => ws.close()
+}
+
+// Fallback for networks that block WebSockets (see WS_FAILURES_BEFORE_POLLING).
+function startPolling() {
+  if (pollTimer) return
+  pollTimer = setInterval(poll, POLL_MS)
+  poll()
+}
+
+function stopPolling() {
+  clearInterval(pollTimer)
+  pollTimer = null
+}
+
+async function poll() {
+  try {
+    const res = await fetch('/api/bins', { cache: 'no-store' })
+    if (res.status === 401) {
+      stopPolling()
+      unauthorized = true
+      setStatus({ connection: 'unauthorized', role: null, user: null })
+      return
+    }
+    if (!res.ok) throw new Error(String(res.status))
+    const snapshot = await res.json()
+    if (!pollTimer) return // the socket came back while this was in flight
+    bins = [...snapshot].sort(byName)
+    notify()
+    setStatus({ connection: 'live', loaded: true, offlineSince: null, transport: 'polling' })
+  } catch {
+    if (pollTimer) setStatus({ connection: 'offline', offlineSince: status.offlineSince ?? Date.now() })
+  }
 }
 
 // A closed socket doesn't say *why*: the server could be down, or the session
@@ -119,15 +204,21 @@ function connect() {
 // hides. The same call tells the page which role it's logged in as.
 async function checkSession() {
   try {
-    const res = await fetch('/api/session')
+    const res = await fetch('/api/session', { cache: 'no-store' })
     if (res.status === 401) {
       unauthorized = true
-      setStatus({ connection: 'unauthorized', role: null })
+      stopPolling()
+      setStatus({ connection: 'unauthorized', role: null, user: null })
       return
     }
     if (!res.ok) return
-    const { role, simulation = false } = await res.json()
-    if (role && (role !== status.role || simulation !== status.simulation)) setStatus({ role, simulation })
+    const { role, simulation = false, user = null } = await res.json()
+    if (role && (role !== status.role || simulation !== status.simulation || user?.email !== status.user?.email)) {
+      setStatus({ role, simulation, user })
+    }
+    // The server is up and this session is good, yet the live connection
+    // keeps failing to open: something on the network is blocking it.
+    if (wsFailures >= WS_FAILURES_BEFORE_POLLING && socket?.readyState !== WebSocket.OPEN) startPolling()
   } catch {
     // Server unreachable — stay "offline"; the reconnect loop keeps trying.
   }
@@ -136,10 +227,10 @@ async function checkSession() {
 async function loadInitial() {
   checkSession()
   try {
-    const res = await fetch('/api/bins')
+    const res = await fetch('/api/bins', { cache: 'no-store' })
     if (res.status === 401) {
       unauthorized = true
-      setStatus({ connection: 'unauthorized', loaded: true, role: null })
+      setStatus({ connection: 'unauthorized', loaded: true, role: null, user: null })
       return
     }
     if (!res.ok) throw new Error(res.status)
@@ -166,6 +257,15 @@ function ensureConnected() {
   loadInitial()
 }
 
+/** "Try again in 3 minutes." from a 429's Retry-After header (seconds). */
+function waitMessage(res) {
+  const seconds = Number(res.headers.get('retry-after'))
+  if (!Number.isFinite(seconds) || seconds <= 0) return 'Wait a few minutes, then try again.'
+  if (seconds < 60) return `Try again in ${Math.ceil(seconds)} seconds.`
+  const minutes = Math.ceil(seconds / 60)
+  return `Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`
+}
+
 async function request(url, options) {
   let res
   try {
@@ -181,7 +281,11 @@ async function request(url, options) {
   // just another failed request.
   if (res.status === 401) {
     unauthorized = true
-    setStatus({ connection: 'unauthorized', role: null })
+    stopPolling()
+    setStatus({ connection: 'unauthorized', role: null, user: null })
+  }
+  if (res.status === 429) {
+    throw new Error(`Too many requests. ${waitMessage(res)}`)
   }
   if (!res.ok) {
     const detail = await res
@@ -189,7 +293,7 @@ async function request(url, options) {
       .then((body) => body?.error)
       .catch(() => null)
     if (url === '/api/simulations' && res.status === 404) {
-      throw new Error('The BinSight server needs a restart before simulations will work. Restart the app, then refresh this page.')
+      throw new Error('The Binlet server needs a restart before simulations will work. Restart the app, then refresh this page.')
     }
     throw new Error(detail || `${url} failed: ${res.status}`)
   }
@@ -235,8 +339,13 @@ export const sensorApi = {
     return request(`/api/bins/${encodeURIComponent(id)}/history?days=${days}${full ? '&full=1' : ''}`)
   },
 
-  addBin(fields) {
-    return postJson('/api/bins', fields)
+  async addBin(fields) {
+    const bin = await postJson('/api/bins', fields)
+    // In the cache now, not when the live update arrives a moment later: the
+    // app opens the new bin's page straight away, and it must not say "not
+    // found" in between.
+    mergeBin(bin)
+    return bin
   },
 
   createSimulations(count) {
@@ -255,11 +364,32 @@ export const sensorApi = {
   },
 
   /**
+   * Which ways of signing in this server offers: { google, password }. Never
+   * rejects; if the server can't be asked, it assumes the password form (the
+   * one that works without any setup) so the screen isn't left empty.
+   */
+  async authMethods() {
+    try {
+      const res = await fetch('/api/auth/methods', { cache: 'no-store' })
+      if (!res.ok) throw new Error(String(res.status))
+      const { google = false, password = false } = await res.json()
+      return { google, password, known: true }
+    } catch {
+      return { google: false, password: true, known: false }
+    }
+  },
+
+  /** Where "Continue with Google" goes. `returnTo` is the page to come back to. */
+  googleSignInUrl(returnTo) {
+    return `/api/auth/google?returnTo=${encodeURIComponent(returnTo)}`
+  },
+
+  /**
    * Try a password (supervisor or crew). Resolves to { ok: true } or
-   * { ok: false, reason } with reason 'wrong' | 'rate-limited' | 'network' |
-   * 'server', so the login screen can say what actually happened — "wrong
-   * password" for a lockout or a dead connection sends people retyping a
-   * password that was right. Never rejects.
+   * { ok: false, reason, message? } with reason 'wrong' | 'rate-limited' |
+   * 'cookies' | 'network' | 'server' | 'disabled', so the login screen can say
+   * what actually happened — "wrong password" for a lockout or a dead
+   * connection sends people retyping a password that was right. Never rejects.
    */
   async login(password) {
     let res
@@ -272,15 +402,24 @@ export const sensorApi = {
     } catch {
       return { ok: false, reason: 'network' }
     }
-    if (res.status === 429) return { ok: false, reason: 'rate-limited' }
+    if (res.status === 429) return { ok: false, reason: 'rate-limited', message: waitMessage(res) }
     if (res.status === 401) return { ok: false, reason: 'wrong' }
+    if (res.status === 404) return { ok: false, reason: 'disabled' }
     if (!res.ok) return { ok: false, reason: 'server' }
-    const { role = null, simulation = false } = await res.json().catch(() => ({}))
+    const { role = null, simulation = false, user = null } = await res.json().catch(() => ({}))
+
+    // The password was right, but a browser that refuses cookies (blocked in
+    // its settings, some private modes, a strict extension) drops the session
+    // straight away, and every login looked like it silently failed. Ask once
+    // with the new cookie to find out.
+    const check = await fetch('/api/session', { cache: 'no-store' }).catch(() => null)
+    if (check?.status === 401) return { ok: false, reason: 'cookies' }
 
     unauthorized = false
+    wsFailures = 0
     reconnectDelay = 1000
     clearTimeout(reconnectTimer)
-    setStatus({ connection: 'connecting', role, simulation })
+    setStatus({ connection: 'connecting', role, simulation, user })
     connect()
     loadInitial()
     return { ok: true }
@@ -289,9 +428,10 @@ export const sensorApi = {
   async logout() {
     await fetch('/api/logout', { method: 'POST' }).catch(() => {})
     unauthorized = true
+    stopPolling()
     bins = []
     notify()
-    setStatus({ connection: 'unauthorized', loaded: false, role: null })
+    setStatus({ connection: 'unauthorized', loaded: false, role: null, user: null, transport: 'websocket' })
     socket?.close()
   },
 }

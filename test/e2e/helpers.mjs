@@ -40,23 +40,52 @@ const TYPES = {
  * GitHub Pages): folders answer with their index.html, anything missing with
  * 404.html. Resolves to { url, close }.
  */
+/**
+ * The rules in a Netlify / Cloudflare Pages `_headers` file: a path (ending in
+ * `*` for a prefix) on its own line, its headers indented below it.
+ */
+export function parseHeadersFile(text) {
+  const rules = []
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim() || line.trim().startsWith('#')) continue
+    if (!/^\s/.test(line)) rules.push({ pattern: line.trim(), headers: {} })
+    else if (rules.length) {
+      const colon = line.indexOf(':')
+      rules.at(-1).headers[line.slice(0, colon).trim()] = line.slice(colon + 1).trim()
+    }
+  }
+  return rules
+}
+
+function headersFor(rules, pathname) {
+  const out = {}
+  for (const { pattern, headers } of rules) {
+    if (pattern.endsWith('*') ? pathname.startsWith(pattern.slice(0, -1)) : pathname === pattern) Object.assign(out, headers)
+  }
+  return out
+}
+
+/** Serves `dir` the way a static host does, including its `_headers` file. */
 export function serveStatic(dir, port = 0) {
   const root = path.resolve(dir)
+  let rules = null
   const server = createServer(async (req, res) => {
+    rules ??= parseHeadersFile(await readFile(path.join(root, '_headers'), 'utf8').catch(() => ''))
     const pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname)
     let file = path.join(root, pathname)
     if (!file.startsWith(root)) {
       res.writeHead(403).end()
       return
     }
+    const extra = headersFor(rules, pathname)
     try {
       if ((await stat(file)).isDirectory()) file = path.join(file, 'index.html')
       const body = await readFile(file)
-      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream' })
+      res.writeHead(200, { ...extra, 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream' })
       res.end(body)
     } catch {
       const notFound = await readFile(path.join(root, '404.html')).catch(() => null)
-      res.writeHead(404, { 'Content-Type': TYPES['.html'] })
+      res.writeHead(404, { ...extra, 'Content-Type': TYPES['.html'] })
       res.end(notFound ?? 'Not found')
     }
   })

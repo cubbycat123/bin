@@ -14,3 +14,9 @@ data/
 *.db
 *.db-wal
 *.db-shm
+
+# Local Claude Code settings (dev-server launch configs)
+.claude/
+
+# Scratch page drawings/preview.mjs writes for viewing a drawing
+drawings/.preview.svg.html

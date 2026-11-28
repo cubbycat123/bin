@@ -4,74 +4,8 @@
 // data. Run with `npm test`.
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import WebSocket from 'ws'
-
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
-const secret = () => randomBytes(24).toString('hex')
-const SUPERVISOR = secret()
-const CREW = secret()
-const UPLINK = secret()
-const DEV_ORIGIN = 'http://localhost:5173'
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const dataDir = mkdtempSync(path.join(tmpdir(), 'binsight-test-'))
-
-function startServer(extraEnv = {}) {
-  const port = 20000 + Math.floor(Math.random() * 20000)
-  const child = spawn(process.execPath, ['--no-warnings', 'server/index.js'], {
-    cwd: root,
-    env: {
-      ...process.env,
-      PORT: String(port),
-      BINSIGHT_DB: path.join(dataDir, `${port}.db`),
-      BINSIGHT_DASHBOARD_SECRET: SUPERVISOR,
-      BINSIGHT_CREW_SECRET: CREW,
-      BINSIGHT_UPLINK_SECRET: UPLINK,
-      NODE_ENV: 'test',
-      ...extraEnv,
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
-  let output = ''
-  child.stdout.on('data', (d) => (output += d))
-  child.stderr.on('data', (d) => (output += d))
-  const exited = new Promise((resolve) => child.once('exit', resolve))
-  const ready = (async () => {
-    for (let i = 0; i < 100; i++) {
-      if (child.exitCode != null) return false
-      try {
-        await fetch(`http://localhost:${port}/api/session`)
-        return true
-      } catch {
-        await sleep(100)
-      }
-    }
-    return false
-  })()
-  return { port, child, ready, exited, output: () => output, base: `http://localhost:${port}` }
-}
-
-function api(base) {
-  const headers = (cookie, extra) => ({ 'Content-Type': 'application/json', Origin: DEV_ORIGIN, ...(cookie && { Cookie: cookie }), ...extra })
-  return {
-    async login(password, extra = {}) {
-      const res = await fetch(`${base}/api/login`, { method: 'POST', headers: headers(null, extra), body: JSON.stringify({ password }) })
-      const setCookie = res.headers.getSetCookie()[0] ?? ''
-      return { status: res.status, body: await res.json(), setCookie, cookie: setCookie.split(';')[0], headers: res.headers }
-    },
-    async call(method, url, cookie, body, extra) {
-      const res = await fetch(`${base}${url}`, { method, headers: headers(cookie, extra), body: body && JSON.stringify(body) })
-      return { status: res.status, body: await res.json().catch(() => null), headers: res.headers }
-    },
-    uplink: (body, key = UPLINK) =>
-      fetch(`${base}/api/uplink`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Uplink-Secret': key }, body: JSON.stringify(body) }).then((r) => r.status),
-  }
-}
+import { startServer, api, cleanUp, SUPERVISOR, CREW, UPLINK, DEV_ORIGIN, sleep } from './server.mjs'
 
 function openSocket(port, cookie, origin = DEV_ORIGIN) {
   return new Promise((resolve) => {
@@ -99,8 +33,7 @@ before(async () => {
 after(async () => {
   server?.child.kill()
   await server?.exited
-  // Windows keeps a file locked for a moment after the process holding it exits.
-  rmSync(dataDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
+  cleanUp()
 })
 
 test('security headers on every response', async () => {
@@ -268,10 +201,14 @@ test('demo bins are off in production unless enabled', async () => {
   const prod = startServer({ NODE_ENV: 'production' })
   try {
     assert.ok(await prod.ready)
-    const p = api(prod.base)
+    const p = api(prod.base, prod.base) // the site's own address: production trusts nothing else by default
     const { cookie, body } = await p.login(SUPERVISOR)
     assert.equal(body.simulation, false)
-    assert.equal((await p.call('POST', '/api/simulations', cookie, { count: 1 })).status, 403)
+    const refused = await p.call('POST', '/api/simulations', cookie, { count: 1 })
+    assert.equal(refused.status, 403)
+    assert.match(refused.body.error, /turned off/)
+    // The local dev server's address is only trusted outside production.
+    assert.equal((await api(prod.base).login(SUPERVISOR)).status, 403)
   } finally {
     prod.child.kill()
   }
@@ -280,6 +217,120 @@ test('demo bins are off in production unless enabled', async () => {
   assert.equal((await a.call('POST', '/api/simulations', cookie, { count: 2 })).status, 201)
   const names = (await a.call('GET', '/api/bins', cookie)).body.filter((x) => x.simulated).map((x) => x.name)
   assert.deepEqual(names.sort(), ['Demo bin 1', 'Demo bin 2'])
+})
+
+test('a password pasted with a space around it still works; a huge one is just wrong', async () => {
+  assert.equal((await a.login(`  ${SUPERVISOR}\n`)).body.role, 'supervisor')
+  assert.equal((await a.login('x'.repeat(5000))).status, 401)
+})
+
+test('signing in again retires the session the browser had', async () => {
+  const first = await a.login(SUPERVISOR)
+  const second = await a.login(SUPERVISOR, { Cookie: first.cookie })
+  assert.equal(second.status, 200)
+  assert.equal((await a.call('GET', '/api/session', first.cookie)).status, 401, 'the old cookie stops working')
+  assert.equal((await a.call('GET', '/api/session', second.cookie)).status, 200)
+})
+
+test('the login screen can ask which sign-in methods exist', async () => {
+  const res = await fetch(`${server.base}/api/auth/methods`)
+  assert.deepEqual(await res.json(), { google: false, password: true })
+  // Google isn't set up here: starting it says so instead of failing oddly.
+  const google = await fetch(`${server.base}/api/auth/google?returnTo=/map`, { redirect: 'manual' })
+  assert.equal(google.status, 303)
+  assert.equal(google.headers.get('location'), '/map?auth_error=unavailable')
+})
+
+test('malformed requests get a clear 4xx, not a 500', async () => {
+  const { cookie } = await a.login(SUPERVISOR)
+  const big = await fetch(`${server.base}/api/bins`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: DEV_ORIGIN, Cookie: cookie },
+    body: JSON.stringify({ name: 'x'.repeat(100 * 1024), lat: 1, lng: 1 }),
+  })
+  assert.equal(big.status, 413)
+  const form = await fetch(`${server.base}/api/bins`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookie },
+    body: 'name=x&lat=1&lng=1',
+  })
+  assert.equal(form.status, 415, 'non-JSON bodies are refused')
+  const beacon = await fetch(`${server.base}/api/logout`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' })
+  assert.equal(beacon.status, 415)
+  const broken = await fetch(`${server.base}/api/bins`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: DEV_ORIGIN, Cookie: cookie },
+    body: '{"name": ',
+  })
+  assert.equal(broken.status, 400)
+  const missing = await fetch(`${server.base}/api/no-such-thing`)
+  assert.equal(missing.status, 404)
+  assert.match(missing.headers.get('content-type'), /json/)
+  assert.equal(missing.headers.get('cache-control'), 'no-store')
+  // What a browser sends for a POST with no body: Content-Length 0, no type.
+  const empty = await fetch(`${server.base}/api/logout`, { method: 'POST', headers: { 'Content-Length': '0', Cookie: cookie } })
+  assert.equal(empty.status, 200, 'a body-less POST (Log out) still works')
+  assert.equal((await a.call('GET', '/api/session', cookie)).status, 401, 'and really logged out')
+  assert.doesNotMatch(server.output(), /unhandled error/, 'none of these should reach the catch-all')
+})
+
+test('provisioning refuses hidden characters and spaced-out serials', async () => {
+  const { cookie } = await a.login(SUPERVISOR)
+  const bidi = await a.call('POST', '/api/bins', cookie, { name: 'Main St‮', lat: 43.7, lng: -79.4 })
+  assert.equal(bidi.status, 400)
+  const newline = await a.call('POST', '/api/bins', cookie, { name: 'Line\nbreak', lat: 43.7, lng: -79.4 })
+  assert.equal(newline.status, 400)
+  const spaced = await a.call('POST', '/api/bins', cookie, { name: 'Spaced', deviceId: 'SN 1', lat: 43.7, lng: -79.4 })
+  assert.equal(spaced.status, 400)
+  assert.match(spaced.body.error, /deviceId/)
+  assert.equal(await a.uplink({ deviceId: 'SN-1\nfake log line', fillPercentage: 5 }), 400)
+  assert.equal(await a.uplink({ deviceId: { nested: true }, fillPercentage: 5 }), 400)
+})
+
+// The attacks a public form or webhook gets first. Every query binds its
+// values as parameters (server/store.js), so SQL typed into a field is just
+// text, and markup is stored as typed and only ever shown as text.
+test('SQL and HTML typed into fields is stored as text, never run', async () => {
+  const { cookie } = await a.login(SUPERVISOR)
+  const name = "Robert'); DROP TABLE bins;--"
+  const address = '<img src=x onerror=alert(1)><script>alert(1)</script>'
+  const deviceId = "SN-7'OR'1'='1"
+  const made = await a.call('POST', '/api/bins', cookie, { name, address, deviceId, lat: 43.7, lng: -79.4 })
+  assert.equal(made.status, 201)
+  assert.equal(made.body.name, name)
+  assert.equal(made.body.address, address)
+  assert.equal(await a.uplink({ deviceId, fillPercentage: 40, fCnt: 1 }), 200)
+  // Only the exact ID matches: an injected OR clause doesn't widen the lookup.
+  assert.equal(await a.uplink({ deviceId: "x'OR'1'='1", fillPercentage: 90 }), 404)
+  const bins = (await a.call('GET', '/api/bins', cookie)).body
+  assert.ok(bins.some((b) => b.name === name && b.fillPercentage === 40), 'the table and the row are still there')
+  for (const id of ["bin-1' OR '1'='1", '1; DROP TABLE readings', '../../server/index.js']) {
+    assert.equal((await a.call('GET', `/api/bins/${encodeURIComponent(id)}/history`, cookie)).status, 404)
+  }
+  assert.equal((await a.call('GET', `/api/bins/${made.body.id}/history?days=1;DROP%20TABLE%20readings`, cookie)).status, 200)
+  assert.equal((await a.call('DELETE', `/api/bins/${made.body.id}`, cookie)).status, 204)
+})
+
+test('one session can only hold so many live connections', async () => {
+  const { cookie } = await a.login(SUPERVISOR)
+  const sockets = []
+  for (let i = 0; i < 20; i++) sockets.push(await openSocket(server.port, cookie))
+  assert.ok(sockets.every((s) => s.opened))
+  assert.equal((await openSocket(server.port, cookie)).rejected, 429)
+  for (const s of sockets) s.ws.close()
+  await sleep(200)
+  const again = await openSocket(server.port, cookie)
+  assert.ok(again.opened, 'closing them frees the room')
+  again.ws.close()
+})
+
+test('any page address loads the app, so links and reloads work', async () => {
+  for (const page of ['/map', '/alerts', '/bins/bin-1', '/worklist', '/no-such-page']) {
+    const res = await fetch(`${server.base}${page}`)
+    // 200 with the app's page, or 503 "build it first" when dist/ hasn't been built.
+    assert.ok([200, 503].includes(res.status), `${page}: HTTP ${res.status}`)
+    if (res.status === 200) assert.match(res.headers.get('content-type'), /html/)
+  }
 })
 
 test('misconfiguration stops the server from starting', async () => {

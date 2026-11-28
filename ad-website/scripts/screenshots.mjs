@@ -75,16 +75,17 @@ try {
   const dashboardPng = await desktop.screenshot()
   await save(desktop, 'dashboard', dashboardPng, [1280, 2560])
 
-  console.log('bin detail')
+  console.log("bin's page")
   await desktop.click('text=Food court east')
   await desktop.waitForSelector('.recharts-surface')
   await desktop.waitForTimeout(500)
-  const panel = await desktop.locator('.detail-panel').boundingBox()
-  await save(desktop, 'detail', await desktop.screenshot({ clip: { ...panel, height: Math.min(panel.height, 560) } }), [880])
-  await desktop.keyboard.press('Escape')
+  // The bin's own page, from its back link down to the end of its details.
+  const page = await desktop.locator('.bin-page').boundingBox()
+  await save(desktop, 'detail', await desktop.screenshot({ clip: { ...page, height: Math.min(page.height, 560) } }), [880])
+  await desktop.goBack()
 
   console.log('map')
-  await desktop.click('button[title="Map"]')
+  await desktop.click('.nav-item[title="Map"]')
   await desktop.waitForSelector('.bin-pin')
   // Tiles stream in from OpenFreeMap; give them a moment.
   await desktop.waitForLoadState('networkidle').catch(() => {})

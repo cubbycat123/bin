@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>BinSight BS-100 — Mounting Options</title>
+<title>Binlet BL-100 — Mounting Options</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%230d9488'/%3E%3C/svg%3E" />
 <style>
   :root {
@@ -156,8 +156,8 @@
   <div id="scene"></div>
 
   <div class="header">
-    <span class="eyebrow">BinSight hardware</span>
-    <h1>BS-100, installed</h1>
+    <span class="eyebrow">Binlet hardware</span>
+    <h1>BL-100, installed</h1>
     <p>On common commercial bins. Three retrofits: hinged lid, open rim, and the outdoor park can.</p>
   </div>
 
@@ -183,7 +183,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 
 /* ---------------------------------------------------------------
- * BS-100 mounted on a commercial trash bin. The device build is a
+ * BL-100 mounted on a commercial trash bin. The device build is a
  * verbatim copy of sensor-3d/index.html (kept identical on purpose);
  * this page adds the bin, a hinged lid, and a rim-clip bracket, with
  * three switchable views: lid closed / lid open / rim clip.
@@ -356,10 +356,10 @@ function makeLabelTexture() {
   ctx.clearRect(0, 0, c.width, c.height)
   ctx.fillStyle = 'rgba(44,50,55,0.82)'
   ctx.font = '700 64px Inter, system-ui, sans-serif'
-  ctx.fillText('BINSIGHT', 20, 88)
+  ctx.fillText('BINLET', 20, 88)
   ctx.font = '500 40px Inter, system-ui, sans-serif'
   ctx.fillStyle = 'rgba(44,50,55,0.6)'
-  ctx.fillText('BS-100', 20, 158)
+  ctx.fillText('BL-100', 20, 158)
   ctx.font = '400 28px Inter, system-ui, sans-serif'
   ctx.fillText('Ultrasonic fill-level sensor', 20, 216)
   ctx.fillText('LoRaWAN · NB-IoT · IP67', 20, 260)
@@ -409,7 +409,7 @@ function makeStickerTexture() {
 }
 const stickerTex = makeStickerTexture()
 
-/* --------------------- the BS-100 (verbatim device) --------------------- */
+/* --------------------- the BL-100 (verbatim device) --------------------- */
 function buildDevice() {
   const g = new THREE.Group()
   const noShadow = []
@@ -929,12 +929,12 @@ const MODES = [
     lidAngle: 0,
     show: 'lidded',
     camera: { pos: [125, 88, 170], target: [0, 34, 0] },
-    caption: 'Hinged-lid bin, lid closed — the everyday view. The BS-100 is completely hidden under the lid: nothing to see, snag, or tamper with.',
+    caption: 'Hinged-lid bin, lid closed — the everyday view. The BL-100 is completely hidden under the lid: nothing to see, snag, or tamper with.',
     hotspots: [
       {
         resolve: () => new THREE.Vector3(0, CAN.h + 4.6, 0),
         title: 'Sensor hidden inside',
-        body: 'The BS-100 sits under this lid, invisible from outside. Open the "Lid open" view to see the mounting.',
+        body: 'The BL-100 sits under this lid, invisible from outside. Open the "Lid open" view to see the mounting.',
       },
     ],
   },
@@ -948,7 +948,7 @@ const MODES = [
     hotspots: [
       {
         resolve: () => devLid.g.localToWorld(new THREE.Vector3(0, -2.6, 0)),
-        title: 'BS-100 on the lid underside',
+        title: 'BL-100 on the lid underside',
         body: 'Mounted face-down: when the lid closes, the ultrasonic transducer points straight at the waste below.',
       },
       {

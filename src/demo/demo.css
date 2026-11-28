@@ -105,15 +105,16 @@
 
 /* Make room for the bar: the dashboard is exactly one screen tall. */
 .has-demo-bar .app {
+  height: calc(100vh - var(--demo-bar-h));
   height: calc(100dvh - var(--demo-bar-h));
 }
 .has-demo-bar .worklist {
+  min-height: calc(100vh - var(--demo-bar-h));
   min-height: calc(100dvh - var(--demo-bar-h));
 }
-/* A bin's panel opens under the bar, not over it, so Reset and the way back
-   to the site stay in reach while it's open. */
-.has-demo-bar .detail-overlay,
-.has-demo-bar .detail-panel {
+/* A dialog's backdrop starts under the bar, not over it, so Reset and the way
+   back to the site stay in reach while it's open. */
+.has-demo-bar .detail-overlay {
   top: var(--demo-bar-h);
 }
 

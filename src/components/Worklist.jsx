@@ -7,6 +7,9 @@ import { needsCollection } from '../status'
 import { IconCheck, IconChevronLeft, IconWifiOff, Logo } from '../icons'
 import { FeedBanner } from './bits'
 import { IS_DEMO } from '../demo/isDemo'
+import { BackLink } from '../router'
+import { pageLabel } from '../pages'
+import { useDocumentTitle } from '../hooks'
 
 const UNDO_MS = 5000
 const MAX_NAMED_OFFLINE = 5
@@ -35,8 +38,12 @@ function UndoBar({ since }) {
  *    would otherwise drop the tap.
  *  - If the send fails, the row comes back and a banner says why, with a retry.
  *    The bin is never left looking handled when the server doesn't know.
+ *
+ * `canGoBack`: a supervisor looking at the crew's view gets a link back to the
+ * dashboard. `user`: who is signed in (Google sign-in), shown on shared phones.
  */
-export default function Worklist({ onBack }) {
+export default function Worklist({ canGoBack = false, user = null }) {
+  useDocumentTitle('Bin worklist')
   const [bins, setBins] = useState(() => dataSource.getBins())
   const [status, setStatus] = useState(() => dataSource.getStatus())
   useEffect(() => dataSource.subscribe(setBins), [])
@@ -155,12 +162,16 @@ export default function Worklist({ onBack }) {
       <header className="worklist-head">
         <div className="worklist-bar">
           {/* No way back for a crew login: the dashboard is supervisor-only. */}
-          {onBack ? (
-            <button className="worklist-back" onClick={onBack}>
-              <IconChevronLeft width={15} height={15} /> Dashboard
-            </button>
+          {canGoBack ? (
+            <BackLink className="worklist-back" fallback="/">
+              {(to) => (
+                <>
+                  <IconChevronLeft width={15} height={15} /> {pageLabel(to)}
+                </>
+              )}
+            </BackLink>
           ) : (
-            <span />
+            <span className="worklist-user">{user ? user.name || user.email : ''}</span>
           )}
           {/* Crew phones get shared and lost; logging out has to be one tap
               away, not behind a dashboard the crew can't open. */}
@@ -208,7 +219,7 @@ export default function Worklist({ onBack }) {
           </p>
           <p className="work-empty-sub">
             {disconnected
-              ? 'This list needs a live connection to the BinSight server. Retrying automatically.'
+              ? 'This list needs a live connection to the Binlet server. Retrying automatically.'
               : 'No sensors have been provisioned. Once a supervisor registers bins and their sensors start reporting, the ones that need emptying show up here.'}
           </p>
         </div>

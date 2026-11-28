@@ -1,34 +1,39 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 // One data layer: the live backend, via src/dataSource.js -> src/sensorApi.js.
 import { dataSource } from './dataSource'
 import { needsAttention } from './status'
+import { back, navigate, previousPath, scrollForThisPage, trackScroll } from './router'
+import { PAGES, binPath } from './pages'
+import { useDocumentTitle } from './hooks'
 import Sidebar from './components/Sidebar'
 import Topbar from './components/Topbar'
 import Dashboard from './components/Dashboard'
+// The map and a bin's page (with its chart library) are the heaviest code in
+// the app and are downloaded on first use, so the first screen, and a crew
+// phone that only ever shows the worklist, load without them.
 const MapView = lazy(() => import('./components/MapView'))
+const BinPage = lazy(() => import('./components/BinPage'))
 import AlertsPanel from './components/AlertsPanel'
 import RoutePanel from './components/RoutePanel'
-import BinDetail from './components/BinDetail'
+import { MissingBin } from './components/PageBack'
 import AddBinModal from './components/AddBinModal'
 import EmptyFleet from './components/EmptyFleet'
 import SimulateModal from './components/SimulateModal'
 import ErrorBoundary from './components/ErrorBoundary'
+import NotFound from './components/NotFound'
 import { FeedBanner } from './components/bits'
 
 const UNDO_MS = 5000
 
-const VIEW_TITLES = {
-  dashboard: ['Network overview', 'Every monitored bin at a glance'],
-  map: ['Live map', 'Fill levels across the network'],
-  alerts: ['Alerts', 'What needs attention right now'],
-  route: ["Today's route", 'Suggested pickups, worst first'],
-}
-
-export default function App({ onOpenWorklist }) {
+/**
+ * The supervisor's app: one page per address (see src/router.jsx). The shell
+ * (sidebar, top bar, live bin cache, the pending "Mark collected") stays put
+ * while the page inside it changes, so an undo window survives going from a
+ * bin's page back to the list.
+ */
+export default function App({ route }) {
   const [bins, setBins] = useState(() => dataSource.getBins())
   const [status, setStatus] = useState(() => dataSource.getStatus())
-  const [view, setView] = useState('dashboard')
-  const [selectedId, setSelectedId] = useState(null)
   const [showAdd, setShowAdd] = useState(false)
   const [showSimulate, setShowSimulate] = useState(false)
   const [actionError, setActionError] = useState(null)
@@ -111,97 +116,153 @@ export default function App({ onOpenWorklist }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const selected = bins.find((b) => b.id === selectedId) ?? null
-  useEffect(() => {
-    if (selectedId && !selected) setSelectedId(null)
-  }, [selectedId, selected])
+  // --- which page, and what it's called ------------------------------------
+
+  const { page } = route
+  const bin = page === 'bin' ? (bins.find((b) => b.id === route.params.id) ?? null) : null
+  const [title, subtitle] =
+    page === 'bin'
+      ? bin
+        ? [bin.name, bin.address]
+        : [status.loaded ? 'Bin not found' : 'Loading bin…', '']
+      : [PAGES[page].title, PAGES[page].subtitle]
+  useDocumentTitle(title)
+
+  // A new page starts at its top; Back/Forward put the old one back where it
+  // was scrolled. After the first page, focus moves to the new page's heading
+  // so a screen reader announces it (a link click otherwise leaves focus on a
+  // link that no longer exists).
+  const contentRef = useRef(null)
+  const headingRef = useRef(null)
+  const firstPage = useRef(true)
+  useEffect(() => trackScroll(() => contentRef.current?.scrollTop ?? 0), [])
+  const pageKey = page === 'bin' ? `bin:${route.params.id}` : page
+  useLayoutEffect(() => {
+    if (contentRef.current) contentRef.current.scrollTop = scrollForThisPage()
+    if (firstPage.current) {
+      firstPage.current = false
+      return
+    }
+    headingRef.current?.focus({ preventScroll: true })
+  }, [pageKey])
 
   const alertCount = bins.filter(needsAttention).length
 
-  const locate = (id) => {
-    setView('map')
-    setSelectedId(id)
-  }
-
-  const [title, subtitle] = VIEW_TITLES[view]
-
-  // Nothing to render in any view until a device has reported. Held back until
+  // Nothing to render in any list until a device has reported. Held back until
   // the first response lands so the empty state doesn't flash on every load.
   const isEmpty = bins.length === 0 && (status.loaded || status.connection === 'offline')
   // Demo bins only where the server allows them (off by default in production).
   const openSimulate = status.simulation ? () => setShowSimulate(true) : undefined
+  const banner = status.connection === 'offline' ? <FeedBanner since={status.offlineSince} /> : null
+  const collectById = (id) => {
+    const target = bins.find((b) => b.id === id)
+    if (target) collect(target)
+  }
+
+  // The bin's page is gone once it's removed: go back to wherever it was opened
+  // from, rather than leave a "not found" page in Back's way.
+  const removeBin = (target) => {
+    // A pickup still in its undo window would otherwise be sent for a bin that
+    // no longer exists, and fail with a confusing error.
+    if (pendingRef.current?.id === target.id) takePending()
+    return attempt(dataSource.removeBin(target.id), `Removing "${target.name}"`).then((ok) => {
+      if (ok) {
+        if (previousPath()) back()
+        else navigate('/', { replace: true })
+      }
+      return ok
+    })
+  }
+
+  let content
+  if (page === 'notfound') {
+    content = <NotFound />
+  } else if (page === 'bin') {
+    content = bin ? (
+      <>
+        {banner}
+        <ErrorBoundary title="This page didn't load">
+          <Suspense fallback={<MissingBin loading />}>
+            <BinPage
+              // A fresh page per bin, so a half-asked "Remove?" can't carry over.
+              key={bin.id}
+              bin={bin}
+              days={route.query.get('days')}
+              onCollect={() => collect(bin)}
+              collectPending={pendingCollect?.id === bin.id}
+              onRemove={() => removeBin(bin)}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      </>
+    ) : (
+      // Until the first list of bins arrives, "not registered" can't be known
+      // yet: say it's loading (with the offline banner if the feed is down).
+      <>
+        {banner}
+        <MissingBin loading={!status.loaded} />
+      </>
+    )
+  } else if (isEmpty) {
+    content = <EmptyFleet connection={status.connection} onAdd={() => setShowAdd(true)} onSimulate={openSimulate} />
+  } else if (page === 'map') {
+    content = (
+      // The map's code downloads on first use; if that fails, say so here
+      // rather than taking the whole dashboard down with it.
+      <ErrorBoundary title="The map didn't load">
+        <Suspense fallback={<div role="status">Loading map…</div>}>
+          <MapView
+            bins={bins}
+            selectedId={route.query.get('bin')}
+            onOpen={(id) => navigate(binPath(id))}
+            banner={banner}
+          />
+        </Suspense>
+      </ErrorBoundary>
+    )
+  } else {
+    content = (
+      <>
+        {banner}
+        {page === 'dashboard' && <Dashboard bins={bins} query={route.query} />}
+        {page === 'alerts' && (
+          <AlertsPanel
+            bins={pendingCollect ? bins.filter((b) => b.id !== pendingCollect.id) : bins}
+            onCollect={collectById}
+          />
+        )}
+        {page === 'route' && <RoutePanel bins={bins} query={route.query} />}
+      </>
+    )
+  }
 
   return (
     <div className="app">
       <Sidebar
-        view={view}
-        onNavigate={setView}
+        page={page}
         alertCount={alertCount}
         connection={status.connection}
-        onOpenWorklist={onOpenWorklist}
+        transport={status.transport}
+        user={status.user}
         onLogout={logout}
       />
       <div className="main">
-        <Topbar title={title} subtitle={subtitle} bins={bins} onAdd={() => setShowAdd(true)} onSimulate={openSimulate} />
-        <div className={view === 'map' && !isEmpty ? 'content content--map' : 'content'}>
-          {isEmpty ? (
-            <EmptyFleet connection={status.connection} onAdd={() => setShowAdd(true)} onSimulate={openSimulate} />
-          ) : (
-            <>
-              {status.connection === 'offline' && view !== 'map' && <FeedBanner since={status.offlineSince} />}
-              {view === 'dashboard' && <Dashboard bins={bins} onSelect={setSelectedId} />}
-              {view === 'map' && (
-                // The map's code downloads on first use; if that fails, say so
-                // here rather than taking the whole dashboard down with it.
-                <ErrorBoundary title="The map didn't load">
-                  <Suspense fallback={<div role="status">Loading map…</div>}>
-                    <MapView
-                      bins={bins}
-                      selectedId={selectedId}
-                      onSelect={setSelectedId}
-                      banner={status.connection === 'offline' ? <FeedBanner since={status.offlineSince} /> : null}
-                    />
-                  </Suspense>
-                </ErrorBoundary>
-              )}
-              {view === 'alerts' && (
-                <AlertsPanel
-                  bins={pendingCollect ? bins.filter((b) => b.id !== pendingCollect.id) : bins}
-                  onSelect={setSelectedId}
-                  onLocate={locate}
-                  onCollect={(id) => {
-                    const bin = bins.find((b) => b.id === id)
-                    if (bin) collect(bin)
-                  }}
-                />
-              )}
-              {view === 'route' && <RoutePanel bins={bins} onSelect={setSelectedId} />}
-            </>
-          )}
-        </div>
-      </div>
-
-      {selected && (
-        <BinDetail
-          // A fresh panel per bin, so a half-asked "Remove?" can't carry over.
-          key={selected.id}
-          bin={selected}
-          onClose={() => setSelectedId(null)}
-          onCollect={() => collect(selected)}
-          collectPending={pendingCollect?.id === selected.id}
-          // The panel asks first (on the page, not a browser pop-up). Close it
-          // only once the server agrees; if it refuses, the bin is still there.
-          onRemove={() => {
-            // A pickup still in its undo window would otherwise be sent for a
-            // bin that no longer exists, and fail with a confusing error.
-            if (pendingRef.current?.id === selected.id) takePending()
-            return attempt(dataSource.removeBin(selected.id), `Removing "${selected.name}"`).then((ok) => {
-              if (ok) setSelectedId(null)
-              return ok
-            })
-          }}
+        <Topbar
+          title={title}
+          subtitle={subtitle}
+          headingRef={headingRef}
+          bins={bins}
+          onAdd={() => setShowAdd(true)}
+          onSimulate={openSimulate}
         />
-      )}
+        <main
+          ref={contentRef}
+          className={page === 'map' && !isEmpty ? 'content content--map' : 'content'}
+          aria-labelledby="page-title"
+        >
+          {content}
+        </main>
+      </div>
 
       {(actionError || pendingCollect) && (
         <div className="toast-stack">
@@ -234,9 +295,11 @@ export default function App({ onOpenWorklist }) {
         <AddBinModal
           onClose={() => setShowAdd(false)}
           onAdd={(fields) =>
-            dataSource.addBin(fields).then((bin) => {
+            dataSource.addBin(fields).then((added) => {
               setShowAdd(false)
-              setSelectedId(bin.id)
+              // The new bin's own page: its sensor ID and an empty chart that
+              // fills in once the device reports.
+              navigate(binPath(added.id))
             })
           }
         />

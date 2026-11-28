@@ -13,7 +13,7 @@ const DEMO_DATA_SOURCE = normalizePath(path.join(root, 'src', 'demo', 'dataSourc
 // /demo/ (see ad-website/).
 function demoBuild() {
   return {
-    name: 'binsight-demo',
+    name: 'binlet-demo',
     enforce: 'pre',
     async resolveId(source, importer, options) {
       if (!/(^|\/)dataSource(\.js)?$/.test(source)) return null
@@ -22,7 +22,7 @@ function demoBuild() {
     },
     transformIndexHtml: (html) =>
       html
-        .replace(/<title>[^<]*<\/title>/, '<title>BinSight · Live demo</title>')
+        .replace(/<title>[^<]*<\/title>/, '<title>Binlet · Live demo</title>')
         // The website is the page to find; this is a part of it.
         .replace('</head>', '  <meta name="robots" content="noindex" />\n  </head>'),
   }

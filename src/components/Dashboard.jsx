@@ -1,8 +1,9 @@
-import { useState } from 'react'
 import { StatusPill, FillBar } from './bits'
 import { IconBattery, IconClock } from '../icons'
 import { timeAgo, cx } from '../utils'
 import { useNow } from '../hooks'
+import { Link, navigate, withQuery } from '../router'
+import { binPath } from '../pages'
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -18,9 +19,9 @@ const SORTS = {
   updated: (a, b) => b.lastUpdated - a.lastUpdated,
 }
 
-function BinCard({ bin, now, onClick }) {
+function BinCard({ bin, now }) {
   return (
-    <button className="bin-card" onClick={onClick}>
+    <Link className="bin-card" to={binPath(bin.id)}>
       <div className="bin-card-top">
         <div className="bin-card-id">
           <span className="bin-name">{bin.name}{bin.simulated && <span className="demo-label"> · Demo</span>}</span>
@@ -40,13 +41,21 @@ function BinCard({ bin, now, onClick }) {
         </span>
         <span className="type-tag">{bin.type}</span>
       </div>
-    </button>
+    </Link>
   )
 }
 
-export default function Dashboard({ bins, onSelect }) {
-  const [filter, setFilter] = useState('all')
-  const [sort, setSort] = useState('fill')
+export default function Dashboard({ bins, query }) {
+  // The filter and sort live in the address (/?status=full&sort=name), so they
+  // are still set when Back returns here from a bin's page, and a filtered
+  // view can be bookmarked or shared. Anything unrecognised means the default.
+  const filter = FILTERS.some((f) => f.id === query.get('status')) ? query.get('status') : 'all'
+  const sort = Object.keys(SORTS).includes(query.get('sort')) ? query.get('sort') : 'fill'
+  const setView = (next) => {
+    const { status, sort: order } = { status: filter, sort, ...next }
+    // replace: Back should leave the dashboard, not step through every filter.
+    navigate(withQuery('/', { status: status === 'all' ? null : status, sort: order === 'fill' ? null : order }), { replace: true })
+  }
   // One clock for every card, rather than a timer per card.
   const now = useNow()
 
@@ -60,12 +69,13 @@ export default function Dashboard({ bins, onSelect }) {
   return (
     <div className="dashboard">
       <div className="toolbar">
-        <div className="chips">
+        <div className="chips" role="group" aria-label="Show bins by status">
           {FILTERS.map((f) => (
             <button
               key={f.id}
               className={cx('chip', filter === f.id && 'chip--active', `chip--${f.id}`)}
-              onClick={() => setFilter(f.id)}
+              aria-pressed={filter === f.id}
+              onClick={() => setView({ status: f.id })}
             >
               {f.label} <span className="chip-count">{counts[f.id]}</span>
             </button>
@@ -73,7 +83,7 @@ export default function Dashboard({ bins, onSelect }) {
         </div>
         <label className="sort-control">
           Sort by
-          <select value={sort} onChange={(e) => setSort(e.target.value)}>
+          <select value={sort} onChange={(e) => setView({ sort: e.target.value })}>
             <option value="fill">Fill level</option>
             <option value="name">Name</option>
             <option value="updated">Last updated</option>
@@ -89,7 +99,7 @@ export default function Dashboard({ bins, onSelect }) {
       ) : (
         <div className="bin-grid">
           {shown.map((bin) => (
-            <BinCard key={bin.id} bin={bin} now={now} onClick={() => onSelect(bin.id)} />
+            <BinCard key={bin.id} bin={bin} now={now} />
           ))}
         </div>
       )}

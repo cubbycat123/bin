@@ -1,7 +1,7 @@
 // Central place for branding + business rules. Swap these freely.
 
 export const BRAND = {
-  name: 'BinSight',
+  name: 'Binlet',
   tagline: 'Smart waste operations',
 }
 

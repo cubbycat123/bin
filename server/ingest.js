@@ -8,7 +8,7 @@
 // calls this — not a second copy of these rules that drifts out of sync.
 //
 // Two envelopes reach it today, both through POST /api/uplink:
-//   - BinSight's own flat body ({ deviceId, fillPercentage, ... }, see
+//   - Binlet's own flat body ({ deviceId, fillPercentage, ... }, see
 //     receiveUplink() below): the simulator, test scripts, and any network
 //     server you can configure to post that shape.
 //   - A The Things Network (The Things Stack v3) webhook, translated by
@@ -119,11 +119,19 @@ export function receiveUplink(payload = {}, { source = 'http' } = {}) {
     return invalid('body must be a JSON object')
   }
 
+  // Text, or a number for sensors that report a numeric serial; an object or
+  // array would otherwise be stringified into "[object Object]".
+  if (payload.deviceId != null && typeof payload.deviceId !== 'string' && typeof payload.deviceId !== 'number') {
+    return invalid('deviceId must be text')
+  }
   const deviceId = String(payload.deviceId ?? '').trim()
   if (!deviceId) return invalid('deviceId is required')
   if (deviceId.length > MAX_DEVICE_ID_LENGTH) {
     return invalid(`deviceId must be ${MAX_DEVICE_ID_LENGTH} characters or fewer`)
   }
+  // No registered bin can have one (see store.js), and it would end up in the
+  // server log verbatim, where a newline forges extra lines.
+  if (/[\u0000-\u001f\u007f]/.test(deviceId)) return invalid('deviceId contains control characters')
 
   const fill = percentage(payload.fillPercentage, 'fillPercentage')
   if (fill.error) return invalid(fill.error)

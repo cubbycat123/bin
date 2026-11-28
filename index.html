@@ -3,16 +3,51 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>BinSight — Smart Waste Monitoring</title>
+    <title>Binlet — Smart Waste Monitoring</title>
     <!-- Neutral mark, matching the in-app brand square. No brand hue: in this
          UI colour is reserved for bin status. -->
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%231a1a1a'/%3E%3Cpath d='M7.5 9.5h9l-1 9a1.6 1.6 0 0 1-1.6 1.4h-3.8a1.6 1.6 0 0 1-1.6-1.4z' fill='white'/%3E%3Cpath d='M9.8 6.2a3.4 3.4 0 0 1 4.4 0M8.3 4.2a6 6 0 0 1 7.4 0' stroke='white' stroke-width='1.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"
     />
+    <!-- For the note below, which shows before (or instead of) the app's own
+         styles. Inline styles are allowed by the server's CSP; inline scripts
+         are not, which is why the note is CSS only. -->
+    <style>
+      .boot-note {
+        max-width: 420px;
+        margin: 15vh auto 0;
+        padding: 0 16px;
+        font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        color: #4a4a4a;
+        opacity: 0;
+        animation: boot-note 0s 8s forwards;
+      }
+      .boot-note strong { color: #1a1a1a; }
+      noscript .boot-note { opacity: 1; animation: none; }
+      @keyframes boot-note { to { opacity: 1; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- The app replaces this as soon as it starts. It only shows if the app
+         hasn't started after 8 seconds: a browser too old to run it (it
+         needs a version from about 2022 on), or a very slow connection. -->
+    <div id="root">
+      <div class="boot-note" role="status">
+        <p><strong>Binlet is taking a while to start.</strong></p>
+        <p>
+          On a slow connection, give it a moment. If this stays, the browser may be too old to run
+          it: update it, or use a current Chrome, Edge, Firefox or Safari, then reload.
+        </p>
+      </div>
+    </div>
+    <noscript>
+      <style>#root { display: none; }</style>
+      <div class="boot-note">
+        <p><strong>Binlet needs JavaScript.</strong></p>
+        <p>Turn JavaScript on for this site in the browser's settings, then reload.</p>
+      </div>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

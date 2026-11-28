@@ -15,7 +15,7 @@ const roadWidth = ['interpolate', ['linear'], ['zoom'], 5, 0.5, 12, 2, 16, 8, 19
 
 export default {
   version: 8,
-  name: 'BinSight streets and addresses',
+  name: 'Binlet streets and addresses',
   glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
   sources: { [source]: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' } },
   layers: [

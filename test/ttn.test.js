@@ -1,4 +1,4 @@
-// The Things Network webhook envelope -> BinSight reading. Run with `npm test`.
+// The Things Network webhook envelope -> Binlet reading. Run with `npm test`.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { isTtnEnvelope, fromTtn } from '../server/ttn.js'
@@ -11,7 +11,7 @@ const envelope = (uplink, ids = { device_id: 'bin-07', dev_eui: '70B3D57ED005123
 })
 const none = () => false
 
-test('tells a TTN envelope from BinSight\'s own format', () => {
+test('tells a TTN envelope from Binlet\'s own format', () => {
   assert.equal(isTtnEnvelope(envelope({})), true)
   assert.equal(isTtnEnvelope({ deviceId: 'SN-1', fillPercentage: 40 }), false)
   assert.equal(isTtnEnvelope(null), false)

@@ -246,6 +246,13 @@ function coordinate(value, name, limit) {
   return n
 }
 
+// Characters no name, address or serial legitimately contains: control
+// characters (a newline in a name breaks the CSV export and forges log lines)
+// and the invisible zero-width and "display right-to-left" marks, which make
+// text show differently from what it is (a bin that looks like "Main St" but
+// isn't, in a list a crew drives by).
+const HIDDEN_CHARS = /[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩﻿]/
+
 /** Optional free-text field: blank/missing falls back, anything but text or
  * anything too long is rejected rather than silently stringified or cut. */
 function text(value, field, max, fallback) {
@@ -254,6 +261,7 @@ function text(value, field, max, fallback) {
   const trimmed = value.trim()
   if (!trimmed) return fallback
   if (trimmed.length > max) throw new StoreError(`${field} must be ${max} characters or fewer`)
+  if (HIDDEN_CHARS.test(trimmed)) throw new StoreError(`${field} contains control or invisible characters`)
   return trimmed
 }
 
@@ -278,6 +286,9 @@ export function addBin(fields = {}, { simulated = false } = {}) {
     capacity = Math.round(liters)
   }
   const requestedDeviceId = text(fields.deviceId, 'deviceId', MAX_DEVICE_ID_LENGTH, '')
+  // A serial with a space in it is a typo (or two IDs pasted together), and a
+  // sensor reporting under it would never be matched.
+  if (/\s/.test(requestedDeviceId)) throw new StoreError('deviceId must not contain spaces')
 
   return transaction(() => {
     const id = `bin-${nextSequence('bin_id')}`

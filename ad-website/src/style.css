@@ -1,5 +1,5 @@
 /* ==========================================================================
-   BinSight website
+   Binlet website
 
    Layout after the landing pages that do this best on Dribbble (climate and
    IoT products): a light canvas with the page built from large rounded
@@ -34,6 +34,25 @@
   --on-dark-2: rgb(242 245 239 / 0.74);
   --on-dark-3: rgb(242 245 239 / 0.5);
   --line-dark: rgb(242 245 239 / 0.14);
+
+  /* The sensor drawings (src/sensor.js): the materials of the part itself,
+     lit from the upper left. Gradients defined in one <defs> read these, so
+     they have to live here on :root. */
+  --sn-hi: #5d7d66;
+  --sn-mid: #3c5a45;
+  --sn-lo: #24382b;
+  --sn-deep: #16241b;
+  --sn-rim: #b9d6b5;
+  --sn-plate-hi: #dfe3d6;
+  --sn-plate-lo: #a9b3a2;
+  --sn-gasket: #9fd38a;
+  --sn-probe-hi: #78847c;
+  --sn-probe-mid: #434d47;
+  --sn-probe-lo: #272e2a;
+  --sn-lens-hi: #d7dcd4;
+  --sn-lens-lo: #7d877f;
+  --sn-shadow: rgb(36 56 43 / 0.26);
+  --sn-grid: rgb(31 59 43 / 0.07);
 
   /* The dashboard's status colours (src/index.css). */
   --ok: #3f7a4f;
@@ -1451,6 +1470,186 @@ h3 {
   }
 }
 
+/* ----------------------------------------------------------- sensor ---- */
+
+.sensor {
+  padding-bottom: clamp(72px, 9vw, 128px);
+}
+
+.sensor-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+/* The drawing sits on squared paper rather than on another white card. */
+.sensor-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: clamp(12px, 2.2vw, 26px);
+  border-radius: var(--r-lg);
+  background-color: var(--tint);
+  background-image: linear-gradient(var(--sn-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--sn-grid) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.sensor-stage figcaption {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.sn-hero {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+}
+
+.sensor-specs {
+  margin: 0;
+  padding: 6px 26px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+
+.sensor-specs > div {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  gap: 2px 18px;
+  padding: 17px 0;
+  border-top: 1px solid var(--line);
+}
+
+.sensor-specs > div:first-child {
+  border-top: 0;
+}
+
+.sensor-specs dt {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.sensor-specs dd {
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.sensor-faces {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sensor-face {
+  min-width: 0;
+  padding: 10px 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--card);
+}
+
+.sensor-face svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sensor-face p {
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.sensor-face b {
+  display: block;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.sensor-note {
+  max-width: 68ch;
+  margin-top: 18px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+/* The drawings themselves: line weights the SVG refers to by class. */
+.sn-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.sn-ink {
+  fill: none;
+  stroke: var(--sn-deep);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.sn-ink-soft {
+  fill: none;
+  stroke: var(--sn-deep);
+  stroke-width: 0.55;
+  opacity: 0.5;
+  stroke-linecap: round;
+}
+
+.sn-rim {
+  fill: none;
+  stroke: var(--sn-rim);
+  stroke-width: 0.7;
+  opacity: 0.55;
+  stroke-linecap: round;
+}
+
+.sn-etch {
+  font-family: var(--mono);
+  font-size: 6.4px;
+  fill: var(--sn-rim);
+}
+
+.sn-etch-dim {
+  font-size: 5.6px;
+  opacity: 0.72;
+}
+
+@media (max-width: 1080px) {
+  .sensor-faces {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .sensor-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .sensor-faces {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sensor-specs > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---------------------------------------------------------- pricing ---- */
 
 .pricing {
@@ -1600,6 +1799,12 @@ h3 {
   display: grid;
   gap: 14px;
   color: var(--ink-2);
+}
+
+.about-link {
+  color: var(--forest);
+  font-weight: 500;
+  text-underline-offset: 3px;
 }
 
 @media (max-width: 860px) {
@@ -1898,6 +2103,522 @@ h3 {
 
 .footer-legal a {
   color: var(--on-dark-2);
+}
+
+/* --------------------------------------------------------- investors ---- */
+
+/* investors/index.html: the same cards and type as the landing page, with a
+   text hero instead of a photo, and tables for the numbers. */
+
+.nav-links a[aria-current='page'] {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.ir-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 40px clamp(32px, 5vw, 80px);
+  align-items: end;
+  padding: clamp(28px, 5vw, 72px);
+  border-radius: var(--r-xl);
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgb(159 211 138 / 0.14), transparent 60%),
+    var(--deep);
+  color: var(--on-dark);
+}
+
+.ir-hero h1 {
+  max-width: 15ch;
+  font-size: clamp(2.5rem, 5vw, 4.6rem);
+}
+
+.ir-lead {
+  margin-top: 24px;
+  max-width: 50ch;
+  color: var(--on-dark-2);
+  font-size: clamp(17px, 1.5vw, 19px);
+}
+
+.snapshot {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--line-dark);
+  border-radius: var(--r-lg);
+  background: rgb(242 245 239 / 0.04);
+}
+
+.snapshot div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px;
+  border-top: 1px solid var(--line-dark);
+}
+
+.snapshot div:nth-child(-n + 2) {
+  border-top: 0;
+}
+
+.snapshot div:nth-child(odd) {
+  border-right: 1px solid var(--line-dark);
+}
+
+.snapshot dt {
+  font: 500 12px/1.3 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--leaf);
+}
+
+.snapshot dd {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.ir-section {
+  padding-bottom: clamp(72px, 9vw, 128px);
+}
+
+.ir-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ir-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 240px;
+  padding: 26px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+
+.ir-card h3 {
+  margin-top: 40px;
+  font-size: 23px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.ir-card p {
+  color: var(--ink-2);
+  font-size: 15.5px;
+}
+
+.ir-card-n {
+  font: 500 13px var(--mono);
+  color: var(--green);
+}
+
+.ir-card--tint {
+  min-height: 0;
+  background: var(--tint);
+}
+
+.ir-card--tint h3 {
+  margin-top: 0;
+}
+
+/* The two prices again, with a worked example in place of the slider. */
+.ir-calc-lines {
+  margin-top: 22px;
+}
+
+.ir-econ {
+  margin-top: 16px;
+  padding: clamp(22px, 3vw, 36px);
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+
+.ir-econ-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 12px 48px;
+  align-items: baseline;
+  margin-bottom: 20px;
+}
+
+.ir-econ-head h3 {
+  font-size: 23px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.ir-econ-head p {
+  color: var(--ink-2);
+  font-size: 15.5px;
+}
+
+/* Wide tables scroll inside their card on a phone, never the page. */
+.ir-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: var(--r-md);
+}
+
+.ir-table {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.ir-table th,
+.ir-table td {
+  padding: 14px 16px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.ir-table thead th {
+  border-top: 0;
+  font: 500 12px/1.3 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.ir-table tbody th {
+  font-weight: 500;
+}
+
+.ir-table td {
+  color: var(--ink-2);
+}
+
+.ir-table .num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ir-table small {
+  color: var(--muted);
+}
+
+.ir-table tfoot th,
+.ir-table tfoot td {
+  border-top: 2px solid var(--ink);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ir-compare {
+  background: var(--card);
+}
+
+.ir-compare .is-us th,
+.ir-compare .is-us td {
+  background: var(--tint);
+  color: var(--forest);
+  font-weight: 500;
+}
+
+.ir-table sup,
+.ir-fine sup {
+  font-size: 0.7em;
+}
+
+.ir-fine {
+  margin-top: 16px;
+  max-width: 88ch;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.ir-fine a {
+  color: var(--forest);
+}
+
+/* Built / next / before selling: three columns on a shared rule. */
+.roadmap {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.roadmap-col {
+  padding: 24px 26px 28px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+
+.roadmap-col--done {
+  background: var(--deep);
+  color: var(--on-dark);
+}
+
+.roadmap-when {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+  font: 500 13px var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.roadmap-col--done .roadmap-when {
+  border-color: var(--line-dark);
+  color: var(--leaf);
+}
+
+.roadmap-dot {
+  width: 10px;
+  height: 10px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.roadmap-col--done .roadmap-dot {
+  background: currentColor;
+}
+
+.roadmap ul {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.roadmap ul li {
+  position: relative;
+  padding-left: 20px;
+  font-size: 15.5px;
+  color: var(--ink-2);
+}
+
+.roadmap ul li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 8px;
+  height: 2px;
+  background: var(--green);
+}
+
+.roadmap-col--done ul li {
+  color: var(--on-dark-2);
+}
+
+.roadmap-col--done ul li::before {
+  background: var(--leaf);
+}
+
+/* About the founder. */
+.founder {
+  display: grid;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+  gap: 32px clamp(32px, 6vw, 96px);
+  padding: clamp(28px, 5vw, 64px);
+  border-radius: var(--r-xl);
+  background: var(--tint);
+}
+
+.founder-id {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.founder-mark {
+  display: grid;
+  place-items: center;
+  width: clamp(88px, 10vw, 128px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--deep);
+  color: var(--leaf);
+  font-size: clamp(40px, 5vw, 60px);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+
+.founder-name {
+  margin-top: 22px;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.founder-role {
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+
+.founder-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 22px;
+  padding: 0;
+  list-style: none;
+}
+
+.founder-skills li {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.7);
+  font: 500 12px/1.3 var(--mono);
+  color: var(--forest);
+}
+
+.founder-text .label {
+  background: rgb(255 255 255 / 0.6);
+  border-color: transparent;
+}
+
+.founder-text h2 {
+  margin-bottom: 22px;
+}
+
+.founder-text p:not(.label) {
+  max-width: 62ch;
+  color: var(--ink-2);
+}
+
+.founder-text p + p {
+  margin-top: 14px;
+}
+
+.materials {
+  display: grid;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+
+.materials li + li {
+  border-top: 1px solid var(--line);
+}
+
+.materials a {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr) auto;
+  gap: 4px 24px;
+  align-items: center;
+  padding: 20px 24px;
+  text-decoration: none;
+  transition: background-color 160ms ease;
+}
+
+.materials span {
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.materials small {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.materials i {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--forest);
+  font-style: normal;
+  transition: transform 200ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .materials a:hover {
+    background: #f7f9f5;
+  }
+  .materials a:hover i {
+    transform: rotate(45deg);
+  }
+}
+
+.materials li:first-child a {
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+}
+
+.materials li:last-child a {
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+}
+
+.ir-contact {
+  align-items: end;
+}
+
+.ir-contact-end {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+
+.ir-disclaimer {
+  margin-top: 18px;
+  max-width: 96ch;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+@media (max-width: 960px) {
+  .ir-hero,
+  .founder {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ir-cards,
+  .roadmap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ir-card {
+    min-height: 0;
+  }
+  .ir-card h3 {
+    margin-top: 12px;
+  }
+  .ir-econ-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .ir-hero,
+  .founder {
+    border-radius: var(--r-lg);
+  }
+  .snapshot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .snapshot div:nth-child(odd) {
+    border-right: 0;
+  }
+  .snapshot div:nth-child(2) {
+    border-top: 1px solid var(--line-dark);
+  }
+  .materials a {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 18px;
+  }
+  .materials small {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .materials i {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
 }
 
 /* ------------------------------------------------------------ motion ---- */

@@ -23,12 +23,19 @@ function pinIcon(bin, selected) {
   })
 }
 
-export default function MapView({ bins, selectedId, onSelect, banner }) {
+/**
+ * The live map. A pin opens that bin's own page (`onOpen`). `selectedId` (from
+ * /map?bin=…, the "Locate" and "Show on map" links) is highlighted, and the map
+ * opens on it.
+ */
+export default function MapView({ bins, selectedId, onOpen, banner }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
   const markersRef = useRef(new Map())
-  const onSelectRef = useRef(onSelect)
-  onSelectRef.current = onSelect
+  const onOpenRef = useRef(onOpen)
+  onOpenRef.current = onOpen
+  const framedRef = useRef(false) // the opening view has been set
+  const fitTimerRef = useRef(null)
 
   // create the map once
   useEffect(() => {
@@ -47,6 +54,7 @@ export default function MapView({ bins, selectedId, onSelect, banner }) {
     ro.observe(containerRef.current)
 
     return () => {
+      clearTimeout(fitTimerRef.current)
       ro.disconnect()
       map.remove()
       mapRef.current = null
@@ -54,23 +62,32 @@ export default function MapView({ bins, selectedId, onSelect, banner }) {
     }
   }, [])
 
-  // fit to the fleet once on mount — after a tick, so the container has its
-  // real size (fitting a zero-height container zooms out to the whole world).
-  // Not animated: nobody needs to watch the opening view arrive, and leaving
-  // the map mid-animation made Leaflet's zoom timer fire on a removed map
-  // ("Cannot read properties of undefined (reading '_leaflet_pos')").
+  // The opening view: on the selected bin, or fitted to the whole fleet. Set
+  // once, as soon as there are bins, not at mount: opened straight from its
+  // address (/map, a reload, a bookmark) the map mounts before the first bins
+  // arrive, and fitting nothing left it as a blank grey square with no view.
+  // The fit waits a tick so the container has its real size (fitting a
+  // zero-height container zooms out to the whole world). Not animated: nobody
+  // needs to watch the opening view arrive, and leaving the map mid-animation
+  // made Leaflet's zoom timer fire on a removed map ("Cannot read properties of
+  // undefined (reading '_leaflet_pos')").
   useEffect(() => {
     const map = mapRef.current
-    if (!map || bins.length === 0) return
+    if (!map || framedRef.current || bins.length === 0) return
+    framedRef.current = true
+    const focus = selectedId ? bins.find((b) => b.id === selectedId) : null
+    if (focus) {
+      map.setView([focus.lat, focus.lng], 17, { animate: false })
+      return
+    }
     const bounds = L.latLngBounds(bins.map((b) => [b.lat, b.lng]))
-    map.setView(bounds.getCenter(), 13) // sane fallback view immediately
-    const t = setTimeout(() => {
+    map.setView(bounds.getCenter(), 13, { animate: false }) // sane fallback view immediately
+    fitTimerRef.current = setTimeout(() => {
+      if (mapRef.current !== map) return
       map.invalidateSize()
       map.fitBounds(bounds.pad(0.15), { maxZoom: 18, animate: false })
     }, 60)
-    return () => clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [bins, selectedId])
 
   // keep markers in sync with bins
   useEffect(() => {
@@ -88,14 +105,20 @@ export default function MapView({ bins, selectedId, onSelect, banner }) {
       const look = `${bin.status}|${Math.round(bin.fillPercentage)}|${selected}`
       let marker = markers.get(bin.id)
       if (!marker) {
-        marker = L.marker([bin.lat, bin.lng], { icon: pinIcon(bin, selected), title: bin.name })
-        marker.on('click', () => onSelectRef.current(bin.id))
+        marker = L.marker([bin.lat, bin.lng], {
+          icon: pinIcon(bin, selected),
+          title: bin.name,
+          zIndexOffset: selected ? 1000 : 0,
+        })
+        // Leaflet makes each pin focusable, and Enter clicks it.
+        marker.on('click', () => onOpenRef.current(bin.id))
         marker.addTo(map)
         marker.look = look
         markers.set(bin.id, marker)
       } else {
         if (marker.look !== look) {
           marker.setIcon(pinIcon(bin, selected))
+          marker.setZIndexOffset(selected ? 1000 : 0)
           marker.look = look
         }
         const at = marker.getLatLng()
@@ -110,12 +133,15 @@ export default function MapView({ bins, selectedId, onSelect, banner }) {
     }
   }, [bins, selectedId])
 
-  // pan to a bin when it gets selected (e.g. "Locate" from the alerts panel)
+  // A different bin picked while the map is already open (the address edited,
+  // or Back/Forward between two "Locate" views): go to it.
+  const shownSelection = useRef(selectedId)
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !selectedId) return
-    const bin = bins.find((b) => b.id === selectedId)
-    if (bin) map.panTo([bin.lat, bin.lng])
+    if (!map || !framedRef.current || selectedId === shownSelection.current) return
+    shownSelection.current = selectedId
+    const bin = selectedId ? bins.find((b) => b.id === selectedId) : null
+    if (bin) map.setView([bin.lat, bin.lng], Math.max(map.getZoom(), 16), { animate: false })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId])
 

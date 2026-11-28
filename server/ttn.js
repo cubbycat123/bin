@@ -1,6 +1,6 @@
 // The Things Stack (The Things Network v3) webhook adapter.
 //
-// A TTN webhook posts its own envelope, not BinSight's flat
+// A TTN webhook posts its own envelope, not Binlet's flat
 // { deviceId, fillPercentage, ... } body. This turns one into the other so the
 // same rules in server/ingest.js apply to both. Point the TTN webhook at
 // POST /api/uplink (with the X-Uplink-Secret header) and enable only "Uplink
@@ -25,7 +25,7 @@
 // expects (fillPercentage, batteryPercentage, optionally deviceTime). Its byte
 // layout depends on the sensor model, so it can't be written here in advance.
 
-/** Is this request body a TTN envelope rather than BinSight's own format? */
+/** Is this request body a TTN envelope rather than Binlet's own format? */
 export function isTtnEnvelope(body) {
   return body != null && typeof body === 'object' && !Array.isArray(body) && 'end_device_ids' in body
 }
@@ -35,7 +35,7 @@ export function isTtnEnvelope(body) {
  * { ignore: reason } for a message that carries no reading.
  *
  * `isRegistered(id)` picks which TTN identifier names the bin: the bin's
- * sensor ID in BinSight may be the TTN device ID ("bin-07") or the DevEUI
+ * sensor ID in Binlet may be the TTN device ID ("bin-07") or the DevEUI
  * printed on the sensor ("70B3D57ED0051234", any letter case).
  */
 export function fromTtn(body, isRegistered) {

@@ -1,0 +1,51 @@
+# Runs on every push to main and every pull request: the server's test suite
+# (security checks included), a build of the dashboard and the website, and a
+# check for dependencies with known vulnerabilities.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Read-only: nothing here needs to write to the repository.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Server tests and builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ad-website/package-lock.json
+
+      - name: Install
+        run: |
+          npm ci
+          npm ci --prefix ad-website
+
+      - name: Server tests
+        run: npm test
+
+      - name: Build the dashboard
+        run: npm run build
+
+      - name: Build the website (with placeholder settings)
+        run: npm run build:site
+        env:
+          SITE_URL: https://example.com
+          SITE_EMAIL: hello@example.com
+
+      - name: Known vulnerabilities
+        run: |
+          npm audit --audit-level=high
+          npm audit --prefix ad-website --audit-level=high

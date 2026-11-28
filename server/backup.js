@@ -1,6 +1,6 @@
 // Point-in-time copy of the database:  npm run backup
 //
-// Everything BinSight knows (the bins and their whole reading history) lives
+// Everything Binlet knows (the bins and their whole reading history) lives
 // in one SQLite file, so losing that file or the disk under it loses it all.
 // This writes a consistent copy with VACUUM INTO, which is safe while the
 // server is running (it reads a snapshot, it doesn't stop writes), into

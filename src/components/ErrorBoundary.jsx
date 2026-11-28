@@ -16,7 +16,7 @@ export default class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error) {
-    console.error('[BinSight] a screen failed to load:', error)
+    console.error('[Binlet] a screen failed to load:', error)
   }
 
   render() {
@@ -29,7 +29,7 @@ export default class ErrorBoundary extends Component {
         </span>
         <h2>{title}</h2>
         <p className="fleet-empty-lead">
-          Part of BinSight didn't load. This usually means the connection dropped, or BinSight was
+          Part of Binlet didn't load. This usually means the connection dropped, or Binlet was
           just updated. Reloading the page fixes both.
         </p>
         <div className="fleet-empty-actions">

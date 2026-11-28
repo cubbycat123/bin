@@ -1,4 +1,4 @@
-// BinSight backend — the only source of bin data the app has.
+// Binlet backend — the only source of bin data the app has.
 //
 // The chain this sits in:
 //
@@ -36,13 +36,18 @@ import {
   requireDashboardSecret,
   requireRole,
   crewLoginEnabled,
+  passwordLoginEnabled,
   verifyWsClient,
   sessionFromCookieHeader,
+  readCookie,
   revokeSession,
+  issueSession,
+  publicUser,
   login,
   SESSION_COOKIE,
   SESSION_TTL_MS,
 } from './session.js'
+import * as google from './google.js'
 import { DB_PATH, db } from './db.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -84,10 +89,12 @@ function parseRetention(raw) {
 const RETENTION_DAYS = parseRetention(process.env.BINSIGHT_RETENTION_DAYS)
 const DAY_MS = 24 * 60 * 60 * 1000
 
-// Refuses to boot if BINSIGHT_UPLINK_SECRET or BINSIGHT_DASHBOARD_SECRET is
-// missing — see server/auth.js and server/session.js.
+// Refuses to boot if BINSIGHT_UPLINK_SECRET is missing, if Google sign-in is
+// half set up, or if there's no way at all to sign in as a supervisor — see
+// server/auth.js, server/google.js and server/session.js.
 requireUplinkSecret()
-requireDashboardSecret()
+google.requireGoogleConfig()
+requireDashboardSecret({ googleSupervisors: google.googleHasSupervisors() })
 
 // How many reverse proxies sit between the internet and this process (0 = none,
 // the default). Hosting services put one in front of the app; until the app is
@@ -114,8 +121,14 @@ const TRUST_PROXY_HOPS = parseTrustProxy(process.env.BINSIGHT_TRUST_PROXY)
 // this API using a logged-in operator's browser session (see server/session.js).
 // No Origin header at all (curl, a webhook, direct navigation) is always
 // allowed through — only cross-origin *browser* fetches carry one.
-const ALLOWED_ORIGINS = (process.env.BINSIGHT_ALLOWED_ORIGINS || 'http://localhost:5173,http://localhost:8787')
-  .split(',')
+// The local development addresses are only trusted outside production: on a
+// real server there's no reason for a page on someone's own computer to be
+// allowed to call the API.
+const DEV_ORIGINS = IS_PRODUCTION ? '' : 'http://localhost:5173,http://localhost:8787'
+const ALLOWED_ORIGINS = [
+  ...(process.env.BINSIGHT_ALLOWED_ORIGINS || DEV_ORIGINS).split(','),
+  google.publicOrigin() ?? '',
+]
   .map((s) => s.trim())
   .filter(Boolean)
 
@@ -173,8 +186,14 @@ app.use((req, res, next) => {
     'Referrer-Policy': 'same-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
     'Cross-Origin-Opener-Policy': 'same-origin',
+    // Other sites can't pull this one's responses into their pages (as an
+    // image, a script, ...), which closes off side-channel reads of them.
+    'Cross-Origin-Resource-Policy': 'same-origin',
   })
   if (req.secure) res.set('Strict-Transport-Security', 'max-age=15552000; includeSubDomains')
+  // Live bin data and session answers must never be kept by a shared cache
+  // (a proxy, or the browser's back/forward cache after logging out).
+  if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store')
   next()
 })
 
@@ -185,6 +204,24 @@ app.use(
     callback(new Error(`origin "${origin}" is not allowed`))
   }),
 )
+// Every API body is JSON. Refusing anything else that claims to be a body is
+// a second line against cross-site forgery (an HTML form or sendBeacon can
+// only send form or text bodies, and a real JSON request from another site
+// needs a CORS preflight this server won't grant) and turns a webhook
+// misconfigured to send text into a clear 415 instead of "deviceId is required".
+const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+const JSON_TYPE = /^\s*application\/(?:[\w.+-]+\+)?json\s*(?:;|$)/i
+app.use('/api', (req, res, next) => {
+  const type = req.headers['content-type']
+  // A body-less POST (Log out) arrives with "Content-Length: 0" and no type;
+  // that's fine. Refused: a body declared as anything but JSON, or a body
+  // with no type at all.
+  const hasBody = req.headers['transfer-encoding'] !== undefined || Number(req.headers['content-length']) > 0
+  if (WRITES.has(req.method) && (type ? !JSON_TYPE.test(type) : hasBody)) {
+    return res.status(415).json({ error: 'send the body as JSON (Content-Type: application/json)' })
+  }
+  next()
+})
 // Uplinks are a few hundred bytes; a cap keeps an open webhook endpoint from
 // being handed a 10 MB body to parse.
 app.use(express.json({ limit: '64kb' }))
@@ -222,6 +259,17 @@ const uplinkLimiter = rateLimit({ windowMs: 60 * 1000, limit: 600, standardHeade
 app.use('/api', apiLimiter)
 
 const httpServer = createServer(app)
+// A request has this long to arrive in full (Node's defaults are 60 s for the
+// headers and 5 minutes overall). Every real request here is small, and a
+// client that trickles one in byte by byte is only holding a connection open.
+httpServer.headersTimeout = 20 * 1000
+httpServer.requestTimeout = 30 * 1000
+
+// Live connections one session may hold open at once: plenty of tabs, but a
+// script looping on "connect" with a stolen cookie can't pile up thousands of
+// sockets, each sent every update.
+const MAX_SOCKETS_PER_SESSION = 20
+
 // verifyClient runs before the WebSocket handshake completes, so an
 // unauthenticated caller never gets a socket at all — not "connected then
 // immediately closed", genuinely rejected at the HTTP-upgrade layer, same
@@ -232,7 +280,19 @@ const wss = new WebSocketServer({
   server: httpServer,
   path: '/ws',
   maxPayload: 1024,
-  verifyClient: (info, callback) => verifyWsClient(info, callback, isAllowedOrigin),
+  verifyClient: (info, callback) =>
+    verifyWsClient(
+      info,
+      (ok, code, message) => {
+        if (!ok) return callback(false, code, message)
+        const session = sessionFromCookieHeader(info.req.headers.cookie)
+        let open = 0
+        for (const client of wss.clients) if (client.session?.sid === session?.sid) open++
+        if (open >= MAX_SOCKETS_PER_SESSION) return callback(false, 429, 'too many open connections')
+        callback(true)
+      },
+      isAllowedOrigin,
+    ),
 })
 
 // --- WebSocket push ---------------------------------------------------
@@ -308,9 +368,42 @@ function closeSocketsForSession(sid) {
   }
 }
 
-// --- dashboard login ----------------------------------------------------
-// See server/session.js for the design (shared password, signed cookie, no
-// user table). Deliberately not behind requireDashboardAuth.
+// --- signing in ------------------------------------------------------------
+// See server/session.js (sessions, shared passwords) and server/google.js
+// (Google sign-in). Deliberately not behind requireDashboardAuth.
+
+/** Who and what, for the server log: an email for Google, the role otherwise.
+ * JSON-quoted so a crafted name can't forge extra log lines. */
+const who = (session) => (session?.email ? JSON.stringify(session.email) : `a ${session?.role ?? 'unknown'} password session`)
+const clientIp = (req) => req.ip ?? req.socket.remoteAddress
+
+function setSessionCookie(req, res, token) {
+  res.cookie(SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: 'strict',
+    // Secure whenever this request arrived over HTTPS. Behind a TLS-terminating
+    // proxy that is only true once BINSIGHT_TRUST_PROXY says a proxy is there
+    // (otherwise Express sees the proxy's plain-HTTP hop) — see the deploy
+    // checklist in the README.
+    secure: req.secure,
+    maxAge: SESSION_TTL_MS,
+    path: '/',
+  })
+}
+
+/** Signing in again from the same browser retires the session it had, so a
+ * copy of the old cookie (a shared phone, a synced profile) stops working. */
+function retireOldSession(req) {
+  const previous = sessionFromCookieHeader(req.headers.cookie)
+  if (!previous) return
+  revokeSession(previous)
+  closeSocketsForSession(previous.sid)
+}
+
+/** Which sign-in methods the login screen should offer. */
+app.get('/api/auth/methods', (req, res) => {
+  res.json({ google: google.googleEnabled(), password: passwordLoginEnabled() })
+})
 
 // Only *failed* attempts count: the limit exists to stop password guessing, and
 // counting good logins as well locked out a team that all signed in again after
@@ -325,23 +418,129 @@ const loginLimiter = rateLimit({
   skipSuccessfulRequests: true,
   message: { error: 'too many login attempts — wait a few minutes and try again' },
 })
+// A wrong password is answered a little late, so even the ten tries the limit
+// allows can't be fired off in parallel.
+const FAILED_LOGIN_DELAY_MS = 300
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-app.post('/api/login', loginLimiter, (req, res) => {
+app.post('/api/login', loginLimiter, async (req, res) => {
+  if (!passwordLoginEnabled()) {
+    return res.status(404).json({ error: 'password sign-in is turned off on this server — use Google' })
+  }
   const result = login(req.body?.password)
-  if (!result) return res.status(401).json({ error: 'wrong password' })
+  if (!result) {
+    console.warn(`[auth] wrong password from ${clientIp(req)}`)
+    await pause(FAILED_LOGIN_DELAY_MS + Math.random() * 200)
+    return res.status(401).json({ error: 'wrong password' })
+  }
 
-  res.cookie(SESSION_COOKIE, result.token, {
-    httpOnly: true,
-    sameSite: 'strict',
-    // Secure whenever this request arrived over HTTPS. Behind a TLS-terminating
-    // proxy that is only true once BINSIGHT_TRUST_PROXY says a proxy is there
-    // (otherwise Express sees the proxy's plain-HTTP hop) — see the deploy
-    // checklist in the README.
-    secure: req.secure,
-    maxAge: SESSION_TTL_MS,
-    path: '/',
-  })
-  res.json({ status: 'ok', role: result.role, simulation: SIMULATION_ENABLED })
+  retireOldSession(req)
+  setSessionCookie(req, res, result.token)
+  console.log(`[auth] ${result.role} signed in with the ${result.role} password from ${clientIp(req)}`)
+  res.json({ status: 'ok', role: result.role, user: null, simulation: SIMULATION_ENABLED })
+})
+
+// --- Google sign-in (server/google.js has the details) ----------------------
+
+const OAUTH_COOKIE = 'binlet_oauth'
+// Only sent back to the callback: no other request needs it.
+const oauthCookieOptions = (req) => ({
+  httpOnly: true,
+  // Lax, not Strict: the callback is a navigation *from Google's site*, and a
+  // Strict cookie wouldn't come along on it.
+  sameSite: 'lax',
+  secure: req.secure,
+  path: google.CALLBACK_PATH,
+})
+
+/**
+ * Where to go after signing in: a page of this app, given as a path. Anything
+ * else (another site, "//evil.example", "/\evil.example", an API route) falls
+ * back to the dashboard, so the sign-in can't be used to bounce people to a
+ * look-alike page ("open redirect").
+ */
+function safeReturnPath(raw) {
+  if (typeof raw !== 'string' || raw.length > 512 || !raw.startsWith('/')) return '/'
+  if (raw.startsWith('//') || raw.includes('\\') || /[\u0000-\u001f\u007f]/.test(raw)) return '/'
+  try {
+    const url = new URL(raw, 'http://app.invalid')
+    if (url.origin !== 'http://app.invalid' || url.pathname.startsWith('/api') || url.pathname === '/ws') return '/'
+    url.searchParams.delete('auth_error')
+    return url.pathname + url.search
+  } catch {
+    return '/'
+  }
+}
+
+/** Back to the app with the reason a sign-in didn't happen, for the login screen to word. */
+function signInFailed(res, returnTo, code) {
+  const url = new URL(safeReturnPath(returnTo), 'http://app.invalid')
+  url.searchParams.set('auth_error', code)
+  res.redirect(303, url.pathname + url.search)
+}
+
+// Each Google sign-in is two requests (leaving, coming back). Per address, and
+// a whole depot shares one address, so this fits a shift of fifty signing in
+// at once, but a script can't hammer Google (or us) through this server.
+const googleLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  // A person's browser lands here, not a script: answer with the login screen
+  // and a reason, not a page of JSON.
+  handler: (req, res) => signInFailed(res, req.query.returnTo, 'rate-limited'),
+})
+
+app.get('/api/auth/google', googleLimiter, (req, res) => {
+  if (!google.googleEnabled()) return signInFailed(res, req.query.returnTo, 'unavailable')
+  const signIn = google.newSignIn(safeReturnPath(req.query.returnTo))
+  res.cookie(OAUTH_COOKIE, google.seal(signIn), { ...oauthCookieOptions(req), maxAge: google.SIGN_IN_WINDOW_MS })
+  res.redirect(302, google.authorizeUrl(req, signIn))
+})
+
+app.get(google.CALLBACK_PATH, googleLimiter, async (req, res) => {
+  const signIn = google.unseal(readCookie(req.headers.cookie, OAUTH_COOKIE))
+  res.clearCookie(OAUTH_COOKIE, oauthCookieOptions(req)) // one use only
+  const returnTo = signIn?.returnTo ?? '/'
+
+  if (!google.googleEnabled()) return signInFailed(res, returnTo, 'unavailable')
+  // The person pressed Cancel on Google's page (or Google refused).
+  if (req.query.error) return signInFailed(res, returnTo, req.query.error === 'access_denied' ? 'cancelled' : 'failed')
+  // No cookie: took longer than the window, the server restarted, or this
+  // browser never started a sign-in (someone else's link).
+  if (!signIn || typeof signIn.exp !== 'number' || signIn.exp < Date.now()) return signInFailed(res, returnTo, 'expired')
+  // The state ties Google's answer to the sign-in this browser started, so an
+  // attacker can't slip their own account's code into someone's browser.
+  if (!google.sameSecret(req.query.state, signIn.state) || typeof req.query.code !== 'string') {
+    console.warn(`[auth] Google sign-in from ${clientIp(req)} refused: state did not match`)
+    return signInFailed(res, returnTo, 'expired')
+  }
+
+  let claims
+  try {
+    claims = await google.finishSignIn(req, { code: req.query.code, signIn })
+  } catch (err) {
+    // Either way the person gets the login screen and a reason, not an error page.
+    if (err.name === 'GoogleError') console.warn(`[auth] Google sign-in from ${clientIp(req)} failed: ${err.message}`)
+    else console.error('[auth] Google sign-in crashed:', err)
+    return signInFailed(res, returnTo, err.code === 'unverified' ? 'unverified' : 'failed')
+  }
+
+  const role = google.roleFor(claims)
+  if (!role) {
+    console.warn(`[auth] ${JSON.stringify(claims.email)} is not on the Google allowlist — refused`)
+    return signInFailed(res, returnTo, 'not-allowed')
+  }
+
+  retireOldSession(req)
+  const session = issueSession(role, { email: claims.email, name: claims.name || claims.given_name || null })
+  setSessionCookie(req, res, session.token)
+  console.log(`[auth] ${JSON.stringify(claims.email)} signed in with Google as ${role} from ${clientIp(req)}`)
+  // 303: the page that loads next is a plain GET of the app. (Its own
+  // requests then carry the new SameSite=Strict cookie: they come from this
+  // site's page, even though the navigation chain started at Google.)
+  res.redirect(303, returnTo)
 })
 
 // Logging out ends the session on the server, not just in this browser: the
@@ -352,6 +551,7 @@ app.post('/api/logout', (req, res) => {
   if (session) {
     revokeSession(session)
     closeSocketsForSession(session.sid)
+    console.log(`[auth] ${who(session)} logged out`)
   }
   res.clearCookie(SESSION_COOKIE, { path: '/' })
   res.json({ status: 'ok' })
@@ -365,7 +565,7 @@ app.post('/api/logout', (req, res) => {
 // someone refreshed. The role comes back here because the cookie is httpOnly:
 // the page can't read it, and needs it to decide which screens to offer.
 app.get('/api/session', requireDashboardAuth, (req, res) => {
-  res.json({ status: 'ok', role: req.session.role, simulation: SIMULATION_ENABLED })
+  res.json({ status: 'ok', role: req.session.role, user: publicUser(req.session), simulation: SIMULATION_ENABLED })
 })
 
 // --- REST API ---------------------------------------------------------
@@ -444,6 +644,7 @@ app.post('/api/bins', requireDashboardAuth, requireRole('supervisor'), (req, res
   try {
     const bin = store.addBin(req.body ?? {})
     broadcastBin(bin)
+    console.log(`[action] ${bin.id} (sensor ${JSON.stringify(bin.deviceId)}) registered by ${who(req.session)}`)
     res.status(201).json(bin)
   } catch (err) {
     next(err)
@@ -454,6 +655,7 @@ app.delete('/api/bins/:id', requireDashboardAuth, requireRole('supervisor'), (re
   const removed = store.removeBin(req.params.id)
   if (!removed) return res.status(404).json({ error: NO_SUCH_BIN })
   broadcast({ type: 'bin-removed', id: req.params.id })
+  console.log(`[action] ${JSON.stringify(req.params.id)} removed by ${who(req.session)}`)
   res.status(204).end()
 })
 
@@ -461,6 +663,8 @@ app.post('/api/bins/:id/collect', requireDashboardAuth, (req, res) => {
   const bin = store.markCollected(req.params.id)
   if (!bin) return res.status(404).json({ error: NO_SUCH_BIN })
   broadcastBin(bin)
+  // With Google sign-in this names the person: the log says who emptied what.
+  console.log(`[action] ${bin.id} marked emptied by ${who(req.session)}`)
   res.json(bin)
 })
 
@@ -472,7 +676,9 @@ app.post('/api/bins/:id/collect', requireDashboardAuth, (req, res) => {
 function receiveTtnUplink(req, res) {
   const translated = fromTtn(req.body, store.hasDevice)
   const ignore = (reason) => {
-    console.warn(`[uplink:ttn] ${translated.deviceId ?? 'unknown device'} ignored — ${reason}`)
+    // Quoted: the ID comes straight from the request, and a newline in it would
+    // otherwise write a fake line into the log.
+    console.warn(`[uplink:ttn] ${translated.deviceId != null ? JSON.stringify(translated.deviceId) : 'unknown device'} ignored — ${reason}`)
     res.status(202).json({ status: 'ignored', reason })
   }
   if (translated.ignore) return ignore(translated.ignore)
@@ -535,8 +741,12 @@ app.post('/api/uplink', uplinkJunkLimiter, requireUplinkAuth, uplinkLimiter, (re
 // which is how a new build gets picked up.
 app.use('/assets', express.static(path.join(DIST_DIR, 'assets'), { immutable: true, maxAge: '1y' }))
 app.use(express.static(DIST_DIR))
-app.use((req, res, next) => {
-  if (req.path.startsWith('/api')) return next()
+app.use((req, res) => {
+  // An API address that doesn't exist answers in the API's own language, not
+  // with Express's HTML "Cannot GET" page.
+  if (req.path === '/api' || req.path.startsWith('/api/')) {
+    return res.status(404).json({ error: `no such API route: ${req.method} ${req.path}` })
+  }
   // A file that isn't there (an old build's script, still asked for by a tab
   // left open across an update) is a 404. Answering with the app's page made
   // the browser try to run HTML as a script, which failed with an error that
@@ -557,11 +767,20 @@ app.use((req, res, next) => {
   res.sendFile(indexHtml)
 })
 
+// eslint-disable-next-line no-unused-vars -- Express tells error handlers apart by their four arguments
 app.use((err, req, res, next) => {
   if (err.name === 'StoreError') return res.status(err.status).json({ error: err.message })
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid JSON body' })
+  // An oversized body used to land in the catch-all below: a 500, and a stack
+  // trace in the log for every junk request.
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'request body too large' })
   if (err.message?.startsWith('origin ')) return res.status(403).json({ error: err.message })
+  // Other malformed requests the body parser caught (a charset it can't read,
+  // a body shorter than its Content-Length): the client's mistake, said so.
+  if (err.expose && err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: err.message })
   console.error('[server] unhandled error:', err)
+  // Nothing about the error goes back to the client: stack traces and driver
+  // messages are for the log.
   res.status(500).json({ error: 'internal error' })
 })
 
@@ -648,10 +867,14 @@ process.on('SIGTERM', () => shutdown('SIGTERM'))
 
 httpServer.listen(PORT, () => {
   const count = store.getBins().length
-  console.log(`BinSight backend on http://localhost:${PORT}`)
+  console.log(`Binlet backend on http://localhost:${PORT}`)
   console.log(`  database   ${DB_PATH}`)
   console.log(`  registered ${count} device${count === 1 ? '' : 's'}`)
-  console.log(`  logins     supervisor${crewLoginEnabled() ? ' + crew' : ' only (set BINSIGHT_CREW_SECRET to add a crew login)'}`)
+  const passwords = passwordLoginEnabled()
+    ? `passwords for ${[process.env.BINSIGHT_DASHBOARD_SECRET?.trim() && 'supervisor', crewLoginEnabled() && 'crew'].filter(Boolean).join(' + ')}`
+    : null
+  const googleNote = google.googleEnabled() ? `Google (${google.redirectUriNote()})` : null
+  console.log(`  sign-in    ${[googleNote, passwords].filter(Boolean).join(', ')}`)
   console.log(`  demo bins  ${SIMULATION_ENABLED ? 'allowed' : 'off'} (BINSIGHT_ENABLE_SIMULATION)`)
   console.log(`  readings   ${RETENTION_DAYS > 0 ? `kept ${RETENTION_DAYS} days` : 'kept forever'} (BINSIGHT_RETENTION_DAYS)`)
   if (IS_PRODUCTION && TRUST_PROXY_HOPS === 0) {

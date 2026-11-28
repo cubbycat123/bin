@@ -1,8 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
 import { defineConfig } from 'vite'
 import config from './site.config.js'
 import { createSimulation } from '../src/demo/simulation.js'
 import { matrixHtml, needsEmptying, rowsHtml } from './src/board.js'
+import { sensorFacesHtml, sensorHeroHtml } from './src/sensor.js'
 import { calendars } from './build/calendar.js'
 
 // The website builds on its own; the only thing it takes from the dashboard is
@@ -26,7 +29,7 @@ function settings({ localDashboard }) {
 function check(site, { building }) {
   const problems = []
   if (!/^https?:\/\/[^/\s]+\.[^/\s]+$/.test(site.url)) {
-    problems.push(`url: your domain with https://, e.g. 'https://binsight.ca' (now: '${site.url}')`)
+    problems.push(`url: your domain with https://, e.g. 'https://binlet.ca' (now: '${site.url}')`)
   }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(site.email)) {
     problems.push(`email: where pilot requests should go (now: '${site.email}')`)
@@ -58,6 +61,8 @@ function generated() {
       matrix: matrixHtml(fleet),
       'calendar-fixed': cal.fixed.html,
       'calendar-sensor': cal.sensor.html,
+      'sensor-hero': sensorHeroHtml(),
+      'sensor-faces': sensorFacesHtml(),
     },
     values: {
       FLEET_COUNT: fleet.length,
@@ -80,6 +85,7 @@ function siteSettings(site) {
     SITE_URL: site.url || 'http://localhost:5174',
     SITE_EMAIL: site.email || 'pilots@example.com',
     SITE_APP_URL: site.appUrl,
+    SITE_REPO_URL: site.repoUrl,
     YEAR: String(new Date().getFullYear()),
   })
   return {
@@ -109,7 +115,9 @@ function siteSettings(site) {
       this.emitFile({
         type: 'asset',
         fileName: 'sitemap.xml',
-        source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${site.url}/</loc></url>\n</urlset>\n`,
+        source:
+          '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+          `  <url><loc>${site.url}/</loc></url>\n  <url><loc>${site.url}/investors/</loc></url>\n</urlset>\n`,
       })
     },
   }
@@ -134,6 +142,78 @@ function serveDemoPage(req, res, next) {
   res.end(readFileSync(DEMO_PAGE))
 }
 
+// Security headers for the published site, written to dist/_headers, the file
+// Netlify and Cloudflare Pages read (a static host can't send headers any
+// other way). The same policy the dashboard's own server sends
+// (server/index.js), loosened only where the site needs it: the demo is
+// framed by the landing page, so framing is same-site rather than refused.
+// Scripts come from the site itself; the one inline script (index.html's
+// first-paint class) is allowed by its hash, worked out from the built pages
+// so an edit to it can't silently break the policy.
+const POLICY = (scriptHashes) =>
+  [
+    "default-src 'self'",
+    `script-src 'self'${scriptHashes.map((h) => ` '${h}'`).join('')}`,
+    // GSAP, React and the map set inline style attributes.
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https://tiles.openfreemap.org",
+    "font-src 'self' data:",
+    // The demo's map fetches vector tiles and glyphs.
+    "connect-src 'self' https://tiles.openfreemap.org",
+    "worker-src 'self' blob:",
+    "frame-src 'self'",
+    "frame-ancestors 'self'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'",
+    'upgrade-insecure-requests',
+  ].join('; ')
+
+function htmlFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const file = path.join(dir, entry.name)
+    if (entry.isDirectory()) return htmlFiles(file)
+    return entry.name.endsWith('.html') ? [file] : []
+  })
+}
+
+function securityHeaders() {
+  let outDir
+  return {
+    name: 'security-headers',
+    apply: 'build',
+    configResolved(resolved) {
+      outDir = path.resolve(resolved.root, resolved.build.outDir)
+    },
+    closeBundle() {
+      const hashes = new Set()
+      for (const file of htmlFiles(outDir)) {
+        const html = readFileSync(file, 'utf8')
+        for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+          if (/\bsrc=/.test(attrs) || /type=["']?(importmap|application\/(ld\+)?json)/.test(attrs) || !body.trim()) continue
+          hashes.add(`sha256-${createHash('sha256').update(body, 'utf8').digest('base64')}`)
+        }
+      }
+      const headers = [
+        '/*',
+        `  Content-Security-Policy: ${POLICY([...hashes])}`,
+        '  X-Frame-Options: SAMEORIGIN',
+        '  X-Content-Type-Options: nosniff',
+        '  Referrer-Policy: strict-origin-when-cross-origin',
+        '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+        '  Cross-Origin-Opener-Policy: same-origin',
+        '  Strict-Transport-Security: max-age=31536000',
+        // Hashed file names never change content: keep them for a year.
+        // (Not /demo/assets: the demo's worker.js keeps a fixed name.)
+        '/assets/*',
+        '  Cache-Control: public, max-age=31536000, immutable',
+        '',
+      ].join('\n')
+      writeFileSync(path.join(outDir, '_headers'), headers)
+    },
+  }
+}
+
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 }
@@ -142,7 +222,7 @@ export default defineConfig(({ command, mode }) => {
   // Only the local preview ever links to localhost: a build is for the domain.
   const site = settings({ localDashboard: command === 'serve' && mode === 'dashboard' })
   return {
-    plugins: [siteSettings(site)],
+    plugins: [siteSettings(site), securityHeaders()],
     define: {
       __SITE_EMAIL__: JSON.stringify(site.email || 'pilots@example.com'),
     },
@@ -150,7 +230,7 @@ export default defineConfig(({ command, mode }) => {
     preview: { port: 5174 },
     build: {
       outDir: 'dist',
-      rollupOptions: { input: { main: 'index.html', notFound: '404.html' } },
+      rollupOptions: { input: { main: 'index.html', investors: 'investors/index.html', notFound: '404.html' } },
     },
   }
 })
